@@ -577,11 +577,15 @@ def export_excel(
         "Slovní popis řešení",
         "One-liner (PowerShell)",
         "PowerShell skript",
+        "Reference / Odkazy",
     ]
     ws_det.append(det_headers)
 
     for res in results:
         steps_text = "\n".join(f"• {s}" for s in res.steps) if res.steps else res.description
+        refs_text = "\n".join(
+            f"{ref['label']}: {ref['url']}" for ref in (res.references or [])
+        )
         ws_det.append(
             [
                 res.row_number,
@@ -599,6 +603,7 @@ def export_excel(
                 steps_text,
                 res.oneliner,
                 res.script,
+                refs_text,
             ]
         )
         row_idx = ws_det.max_row
@@ -625,7 +630,7 @@ def export_excel(
         )
         ws_det.row_dimensions[row_idx].height = min(max(line_count * 14, 34), 260)
 
-    _style_header_row(ws_det, [8, 20, 36, 36, 13, 20, 14, 30, 22, 18, 24, 34, 52, 56, 68])
+    _style_header_row(ws_det, [8, 20, 36, 36, 13, 20, 14, 30, 22, 18, 24, 34, 52, 56, 68, 52])
 
     # Sheet 3: Statistika & Manuální kontrola
     ws_stat = wb.create_sheet(title="Statistika")

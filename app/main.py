@@ -205,6 +205,7 @@ async def api_analyze(payload: AnalyzeRequest) -> Dict[str, Any]:
                         "description": a.description,
                         "script": a.script,
                         "oneliner": a.oneliner,
+                        "references": a.references,
                         "affected_count": a.affected_count,
                         "cves": a.cves,
                         "file_paths": a.file_paths,
@@ -256,6 +257,7 @@ async def api_analyze(payload: AnalyzeRequest) -> Dict[str, Any]:
             "steps": r.steps,
             "script": r.script,
             "oneliner": r.oneliner,
+            "references": r.references,
         }
         for r in results
     ]

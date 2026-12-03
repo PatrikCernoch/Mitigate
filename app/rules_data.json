@@ -19,7 +19,13 @@
     ],
     "description": "Přesuň nebo smaž starý instalační soubor {file_path}. Žádná služba se nerestartuje.",
     "script_template": "# Přesun zastaralého instalačního souboru do karantény\n$TargetFile = '{file_path}'\n$QuarantineDir = 'C:\\Temp\\Mitigace_Quarantine'\nif (Test-Path -LiteralPath $TargetFile) {\n    New-Item -ItemType Directory -Path $QuarantineDir -Force | Out-Null\n    $Dest = Join-Path $QuarantineDir (Split-Path $TargetFile -Leaf)\n    Write-Host \"[INFO] Přesouvám soubor do karantény: $TargetFile -> $Dest\"\n    Move-Item -LiteralPath $TargetFile -Destination $Dest -Force\n    Write-Host \"[OK] Soubor přesunut do karantény (po ověření lze smazat).\"\n} else {\n    Write-Host \"[INFO] Soubor již neexistuje: $TargetFile\"\n}",
-    "oneliner": "$f='{file_path}'; $q='C:\\Temp\\Mitigace_Quarantine'; if(Test-Path -LiteralPath $f){ni $q -ItemType Directory -Force|Out-Null; mv -LiteralPath $f -Destination (Join-Path $q (Split-Path $f -Leaf)) -Force; Write-Host '[OK] Přesunuto do karantény'}"
+    "oneliner": "$f='{file_path}'; $q='C:\\Temp\\Mitigace_Quarantine'; if(Test-Path -LiteralPath $f){ni $q -ItemType Directory -Force|Out-Null; mv -LiteralPath $f -Destination (Join-Path $q (Split-Path $f -Leaf)) -Force; Write-Host '[OK] Přesunuto do karantény'}",
+    "references": [
+      {
+        "label": "CIS Controls – Software Asset Management",
+        "url": "https://www.cisecurity.org/controls/inventory-and-control-of-software-assets"
+      }
+    ]
   },
   {
     "id": "chrome",
@@ -43,7 +49,17 @@
     ],
     "description": "Ukonči chrome.exe, nainstaluj nejnovější Chrome Enterprise 64-bit MSI a ověř verzi.",
     "script_template": "# Aktualizace Google Chrome (Enterprise 64-bit MSI)\n[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12\n$WorkDir = 'C:\\Temp\\Mitigace'\nNew-Item -ItemType Directory -Path $WorkDir -Force | Out-Null\n$Installer = Join-Path $WorkDir 'GoogleChromeStandaloneEnterprise64.msi'\n$Url = 'https://dl.google.com/dl/chrome/install/googlechromestandaloneenterprise64.msi'\n\nWrite-Host '[INFO] Stahuji nejnovější Google Chrome Enterprise MSI...'\nInvoke-WebRequest -Uri $Url -OutFile $Installer -UseBasicParsing\n\nWrite-Host '[INFO] Ukončuji běžící procesy chrome.exe...'\nGet-Process chrome -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue\nStart-Sleep -Seconds 2\n\nWrite-Host '[INFO] Spouštím tichou instalaci Google Chrome...'\n$Proc = Start-Process msiexec.exe -ArgumentList \"/i `\"$Installer`\" /qn /norestart\" -Wait -PassThru\nif ($Proc.ExitCode -notin 0, 3010) { throw \"Instalace Chrome selhala s kódem $($Proc.ExitCode)\" }\n\n$ChromeExe = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'\nif (Test-Path $ChromeExe) {\n    Write-Host \"[OK] Google Chrome aktualizován na verzi: $((Get-Item $ChromeExe).VersionInfo.ProductVersion)\"\n}\nRemove-Item $Installer -Force -ErrorAction SilentlyContinue",
-    "oneliner": "[Net.ServicePointManager]::SecurityProtocol='Tls12'; $f=\"$env:TEMP\\chrome.msi\"; iwr 'https://dl.google.com/dl/chrome/install/googlechromestandaloneenterprise64.msi' -OutFile $f -UseBasicParsing; gps chrome -ea 0|spps -Force; Start-Process msiexec \"/i `\"$f`\" /qn /norestart\" -Wait; rm $f -Force"
+    "oneliner": "[Net.ServicePointManager]::SecurityProtocol='Tls12'; $f=\"$env:TEMP\\chrome.msi\"; iwr 'https://dl.google.com/dl/chrome/install/googlechromestandaloneenterprise64.msi' -OutFile $f -UseBasicParsing; gps chrome -ea 0|spps -Force; Start-Process msiexec \"/i `\"$f`\" /qn /norestart\" -Wait; rm $f -Force",
+    "references": [
+      {
+        "label": "Google Chrome Enterprise MSI",
+        "url": "https://chromeenterprise.google/download/"
+      },
+      {
+        "label": "Chrome Releases Blog (Security)",
+        "url": "https://chromereleases.googleblog.com/"
+      }
+    ]
   },
   {
     "id": "edge",
@@ -69,7 +85,17 @@
     ],
     "description": "Ukonči msedge.exe, nainstaluj nejnovější Microsoft Edge Enterprise MSI a ověř verzi.",
     "script_template": "# Aktualizace Microsoft Edge (Enterprise 64-bit MSI)\n[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12\n$WorkDir = 'C:\\Temp\\Mitigace'\nNew-Item -ItemType Directory -Path $WorkDir -Force | Out-Null\n\nWrite-Host '[INFO] Zjišťuji nejnovější stabilní verzi Microsoft Edge Enterprise MSI...'\n$Releases = Invoke-RestMethod -Uri 'https://edgeupdates.microsoft.com/api/products?view=enterprise'\n$Stable = ($Releases | Where-Object { $_.Product -eq 'Stable' }).Releases |\n    Where-Object { $_.Platform -eq 'Windows' -and $_.Architecture -eq 'x64' } |\n    Sort-Object { [version]$_.ProductVersion } -Descending | Select-Object -First 1\n$MsiUrl = ($Stable.Artifacts | Where-Object { $_.ArtifactName -eq 'msi' } | Select-Object -First 1).Location\n$Installer = Join-Path $WorkDir 'MicrosoftEdgeEnterpriseX64.msi'\n\nWrite-Host \"[INFO] Stahuji Microsoft Edge $($Stable.ProductVersion)...\"\nInvoke-WebRequest -Uri $MsiUrl -OutFile $Installer -UseBasicParsing\n\nGet-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue\nStart-Sleep -Seconds 2\n\nWrite-Host '[INFO] Spouštím tichou instalaci Microsoft Edge...'\n$Proc = Start-Process msiexec.exe -ArgumentList \"/i `\"$Installer`\" /qn /norestart\" -Wait -PassThru\nif ($Proc.ExitCode -notin 0, 3010) { throw \"Instalace Edge selhala s kódem $($Proc.ExitCode)\" }\n\n$EdgeExe = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'\nif (Test-Path $EdgeExe) {\n    Write-Host \"[OK] Microsoft Edge aktualizován na verzi: $((Get-Item $EdgeExe).VersionInfo.ProductVersion)\"\n}\nRemove-Item $Installer -Force -ErrorAction SilentlyContinue",
-    "oneliner": "[Net.ServicePointManager]::SecurityProtocol='Tls12'; $u=((((irm 'https://edgeupdates.microsoft.com/api/products?view=enterprise'|? Product -eq Stable).Releases|?{$_.Platform -eq 'Windows' -and $_.Architecture -eq 'x64'}|sort {[version]$_.ProductVersion} -Desc|select -First 1).Artifacts|? ArtifactName -eq msi|select -First 1).Location); $f=\"$env:TEMP\\edge.msi\"; iwr $u -OutFile $f -UseBasicParsing; gps msedge -ea 0|spps -Force; Start-Process msiexec \"/i `\"$f`\" /qn /norestart\" -Wait; rm $f -Force"
+    "oneliner": "[Net.ServicePointManager]::SecurityProtocol='Tls12'; $u=((((irm 'https://edgeupdates.microsoft.com/api/products?view=enterprise'|? Product -eq Stable).Releases|?{$_.Platform -eq 'Windows' -and $_.Architecture -eq 'x64'}|sort {[version]$_.ProductVersion} -Desc|select -First 1).Artifacts|? ArtifactName -eq msi|select -First 1).Location); $f=\"$env:TEMP\\edge.msi\"; iwr $u -OutFile $f -UseBasicParsing; gps msedge -ea 0|spps -Force; Start-Process msiexec \"/i `\"$f`\" /qn /norestart\" -Wait; rm $f -Force",
+    "references": [
+      {
+        "label": "Microsoft Edge for Business Download",
+        "url": "https://www.microsoft.com/en-us/edge/business/download"
+      },
+      {
+        "label": "Edge Security Release Notes",
+        "url": "https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnotes-security"
+      }
+    ]
   },
   {
     "id": "firefox",
@@ -93,7 +119,17 @@
     ],
     "description": "Ukonči firefox.exe, nainstaluj nejnovější Firefox 64-bit MSI (nebo odinstaluj) a ověř verzi.",
     "script_template": "# Aktualizace Mozilla Firefox (64-bit MSI)\n[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12\n$WorkDir = 'C:\\Temp\\Mitigace'\nNew-Item -ItemType Directory -Path $WorkDir -Force | Out-Null\n$Installer = Join-Path $WorkDir 'Firefox-Latest-x64.msi'\n# Pozn.: Pro ESR větev použij product=firefox-esr-msi-latest-ssl\n$Url = 'https://download.mozilla.org/?product=firefox-msi-latest-ssl&os=win64&lang=en-US'\n\nWrite-Host '[INFO] Stahuji nejnovější Mozilla Firefox MSI...'\nInvoke-WebRequest -Uri $Url -OutFile $Installer -UseBasicParsing\n\nGet-Process firefox -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue\nStart-Sleep -Seconds 2\n\nWrite-Host '[INFO] Spouštím tichou instalaci Mozilla Firefox...'\n$Proc = Start-Process msiexec.exe -ArgumentList \"/i `\"$Installer`\" /qn /norestart\" -Wait -PassThru\nif ($Proc.ExitCode -notin 0, 3010) { throw \"Instalace Firefox selhala s kódem $($Proc.ExitCode)\" }\n\n$FfExe = 'C:\\Program Files\\Mozilla Firefox\\firefox.exe'\nif (Test-Path $FfExe) {\n    Write-Host \"[OK] Mozilla Firefox aktualizován na verzi: $((Get-Item $FfExe).VersionInfo.ProductVersion)\"\n}\nRemove-Item $Installer -Force -ErrorAction SilentlyContinue",
-    "oneliner": "[Net.ServicePointManager]::SecurityProtocol='Tls12'; $f=\"$env:TEMP\\firefox.msi\"; iwr 'https://download.mozilla.org/?product=firefox-msi-latest-ssl&os=win64&lang=en-US' -OutFile $f -UseBasicParsing; gps firefox -ea 0|spps -Force; Start-Process msiexec \"/i `\"$f`\" /qn /norestart\" -Wait; rm $f -Force"
+    "oneliner": "[Net.ServicePointManager]::SecurityProtocol='Tls12'; $f=\"$env:TEMP\\firefox.msi\"; iwr 'https://download.mozilla.org/?product=firefox-msi-latest-ssl&os=win64&lang=en-US' -OutFile $f -UseBasicParsing; gps firefox -ea 0|spps -Force; Start-Process msiexec \"/i `\"$f`\" /qn /norestart\" -Wait; rm $f -Force",
+    "references": [
+      {
+        "label": "Mozilla Firefox Enterprise MSI",
+        "url": "https://www.mozilla.org/en-US/firefox/all/#product-desktop-release"
+      },
+      {
+        "label": "Mozilla Security Advisories",
+        "url": "https://www.mozilla.org/en-US/security/advisories/"
+      }
+    ]
   },
   {
     "id": "7zip",
@@ -118,7 +154,17 @@
     ],
     "description": "Ukonči 7-Zip, nainstaluj nejnovější 64-bit MSI ze 7-zip.org a zkontroluj případnou starou 32-bit verzi.",
     "script_template": "# Aktualizace 7-Zip (automatické stažení nejnovější 64-bit MSI z 7-zip.org)\n[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12\n$WorkDir = 'C:\\Temp\\Mitigace'\nNew-Item -ItemType Directory -Path $WorkDir -Force | Out-Null\n\nWrite-Host '[INFO] Zjišťuji nejnovější 64-bit MSI verzi 7-Zip...'\n$Page = Invoke-WebRequest -Uri 'https://www.7-zip.org/download.html' -UseBasicParsing\n$Match = [regex]::Match($Page.Content, 'a/(7z\\d+-x64\\.msi)')\nif (-not $Match.Success) { throw 'Nepodařilo se najít odkaz na nejnovější 7-Zip MSI.' }\n$Url = \"https://www.7-zip.org/$($Match.Value)\"\n$Installer = Join-Path $WorkDir $Match.Groups[1].Value\n\nWrite-Host \"[INFO] Stahuji $Url...\"\nInvoke-WebRequest -Uri $Url -OutFile $Installer -UseBasicParsing\n\nGet-Process 7zFM, 7zG, 7z -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue\n\nWrite-Host '[INFO] Spouštím tichou instalaci 7-Zip...'\n$Proc = Start-Process msiexec.exe -ArgumentList \"/i `\"$Installer`\" /qn /norestart\" -Wait -PassThru\nif ($Proc.ExitCode -notin 0, 3010) { throw \"Instalace 7-Zip selhala s kódem $($Proc.ExitCode)\" }\n\n$Exe = 'C:\\Program Files\\7-Zip\\7z.exe'\nif (Test-Path $Exe) {\n    Write-Host \"[OK] 7-Zip aktualizován na verzi: $((Get-Item $Exe).VersionInfo.ProductVersion)\"\n}\nRemove-Item $Installer -Force -ErrorAction SilentlyContinue",
-    "oneliner": "[Net.ServicePointManager]::SecurityProtocol='Tls12'; $m=[regex]::Match((iwr 'https://www.7-zip.org/download.html' -UseBasicParsing).Content,'a/(7z\\d+-x64\\.msi)').Value; $f=\"$env:TEMP\\7z.msi\"; iwr \"https://www.7-zip.org/$m\" -OutFile $f -UseBasicParsing; gps 7z* -ea 0|spps -Force; Start-Process msiexec \"/i `\"$f`\" /qn /norestart\" -Wait; rm $f -Force"
+    "oneliner": "[Net.ServicePointManager]::SecurityProtocol='Tls12'; $m=[regex]::Match((iwr 'https://www.7-zip.org/download.html' -UseBasicParsing).Content,'a/(7z\\d+-x64\\.msi)').Value; $f=\"$env:TEMP\\7z.msi\"; iwr \"https://www.7-zip.org/$m\" -OutFile $f -UseBasicParsing; gps 7z* -ea 0|spps -Force; Start-Process msiexec \"/i `\"$f`\" /qn /norestart\" -Wait; rm $f -Force",
+    "references": [
+      {
+        "label": "7-Zip Official Download",
+        "url": "https://www.7-zip.org/download.html"
+      },
+      {
+        "label": "7-Zip Release History",
+        "url": "https://www.7-zip.org/history.txt"
+      }
+    ]
   },
   {
     "id": "notepadpp",
@@ -143,7 +189,17 @@
     ],
     "description": "Ukonči notepad++.exe, nainstaluj nejnovější x64 verzi z GitHubu (/S) a ověř verzi.",
     "script_template": "# Aktualizace Notepad++ (automatické stažení nejnovější x64 verze z GitHubu)\n[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12\n$WorkDir = 'C:\\Temp\\Mitigace'\nNew-Item -ItemType Directory -Path $WorkDir -Force | Out-Null\n\nWrite-Host '[INFO] Zjišťuji nejnovější verzi Notepad++ z GitHub API...'\n$Release = Invoke-RestMethod -Uri 'https://api.github.com/repos/notepad-plus-plus/notepad-plus-plus/releases/latest' -Headers @{ 'User-Agent' = 'MitigaceApp' }\n$Asset = $Release.assets | Where-Object { $_.name -match 'Installer\\.x64\\.exe$' } | Select-Object -First 1\nif (-not $Asset) { throw 'Nepodařilo se najít x64 instalátor Notepad++.' }\n$Installer = Join-Path $WorkDir $Asset.name\n\nWrite-Host \"[INFO] Stahuji $($Asset.name)...\"\nInvoke-WebRequest -Uri $Asset.browser_download_url -OutFile $Installer -UseBasicParsing\n\nGet-Process notepad++ -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue\nStart-Sleep -Seconds 2\n\nWrite-Host '[INFO] Spouštím tichou instalaci Notepad++...'\n$Proc = Start-Process -FilePath $Installer -ArgumentList '/S' -Wait -PassThru\nif ($Proc.ExitCode -ne 0) { throw \"Instalace Notepad++ selhala s kódem $($Proc.ExitCode)\" }\n\n$Exe = 'C:\\Program Files\\Notepad++\\notepad++.exe'\nif (Test-Path $Exe) {\n    Write-Host \"[OK] Notepad++ aktualizován na verzi: $((Get-Item $Exe).VersionInfo.ProductVersion)\"\n}\nRemove-Item $Installer -Force -ErrorAction SilentlyContinue",
-    "oneliner": "[Net.ServicePointManager]::SecurityProtocol='Tls12'; $u=((irm 'https://api.github.com/repos/notepad-plus-plus/notepad-plus-plus/releases/latest' -Headers @{'User-Agent'='Mitigace'}).assets|? name -match 'Installer\\.x64\\.exe$'|select -First 1).browser_download_url; $f=\"$env:TEMP\\npp.exe\"; iwr $u -OutFile $f -UseBasicParsing; gps notepad++ -ea 0|spps -Force; Start-Process $f '/S' -Wait; rm $f -Force"
+    "oneliner": "[Net.ServicePointManager]::SecurityProtocol='Tls12'; $u=((irm 'https://api.github.com/repos/notepad-plus-plus/notepad-plus-plus/releases/latest' -Headers @{'User-Agent'='Mitigace'}).assets|? name -match 'Installer\\.x64\\.exe$'|select -First 1).browser_download_url; $f=\"$env:TEMP\\npp.exe\"; iwr $u -OutFile $f -UseBasicParsing; gps notepad++ -ea 0|spps -Force; Start-Process $f '/S' -Wait; rm $f -Force",
+    "references": [
+      {
+        "label": "Notepad++ GitHub Releases",
+        "url": "https://github.com/notepad-plus-plus/notepad-plus-plus/releases"
+      },
+      {
+        "label": "Notepad++ Official Downloads",
+        "url": "https://notepad-plus-plus.org/downloads/"
+      }
+    ]
   },
   {
     "id": "adobe_reader",
@@ -169,7 +225,17 @@
     ],
     "description": "Zastav Adobe Reader, aktualizuj přes AdobeARM / aktuální MSP patch (nebo jej na serveru odinstaluj).",
     "script_template": "# Aktualizace Adobe Acrobat Reader DC\nWrite-Host '[INFO] Zastavuji procesy Adobe Reader...'\nGet-Process AcroRd32, Acrobat, AdobeARM -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue\n\n$Updater = 'C:\\Program Files (x86)\\Common Files\\Adobe\\ARM\\1.0\\AdobeARM.exe'\nif (Test-Path $Updater) {\n    Write-Host '[INFO] Spouštím Adobe ARM Updater...'\n    Start-Process -FilePath $Updater -ArgumentList '/silent' -Wait\n}\nWrite-Host '[TIP] Pro offline patch stáhni nejnovější MSP z Adobe Release Notes, nebo Reader na serveru odinstaluj.'",
-    "oneliner": ""
+    "oneliner": "",
+    "references": [
+      {
+        "label": "Adobe Acrobat/Reader Security Bulletins",
+        "url": "https://helpx.adobe.com/security/Home.html"
+      },
+      {
+        "label": "Adobe DC Release Notes & MSP Patches",
+        "url": "https://www.adobe.com/devnet-docs/acrobatetk/tools/ReleaseNotesDC/index.html"
+      }
+    ]
   },
   {
     "id": "winrar",
@@ -193,7 +259,17 @@
     ],
     "description": "Ukonči WinRAR a nainstaluj nejnovější 64-bit verzi z rarlab.com (/S).",
     "script_template": "# Aktualizace WinRAR (64-bit)\n[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12\n$WorkDir = 'C:\\Temp\\Mitigace'\nNew-Item -ItemType Directory -Path $WorkDir -Force | Out-Null\n\nWrite-Host '[INFO] Zjišťuji nejnovější 64-bit verzi WinRAR z rarlab.com...'\n$Page = Invoke-WebRequest -Uri 'https://www.rarlab.com/download.htm' -UseBasicParsing\n$Match = [regex]::Match($Page.Content, 'https://www\\.rarlab\\.com/rar/winrar-x64-\\d+\\.exe')\nif (-not $Match.Success) { throw 'Nepodařilo se najít odkaz na WinRAR x64.' }\n$Installer = Join-Path $WorkDir 'winrar-x64.exe'\nInvoke-WebRequest -Uri $Match.Value -OutFile $Installer -UseBasicParsing\n\nGet-Process WinRAR -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue\n$Proc = Start-Process -FilePath $Installer -ArgumentList '/S' -Wait -PassThru\nif ($Proc.ExitCode -ne 0) { throw \"Instalace WinRAR selhala s kódem $($Proc.ExitCode)\" }\nWrite-Host '[OK] WinRAR aktualizován.'\nRemove-Item $Installer -Force -ErrorAction SilentlyContinue",
-    "oneliner": "[Net.ServicePointManager]::SecurityProtocol='Tls12'; $u=[regex]::Match((iwr 'https://www.rarlab.com/download.htm' -UseBasicParsing).Content,'https://www\\.rarlab\\.com/rar/winrar-x64-\\d+\\.exe').Value; $f=\"$env:TEMP\\winrar.exe\"; iwr $u -OutFile $f -UseBasicParsing; gps WinRAR -ea 0|spps -Force; Start-Process $f '/S' -Wait; rm $f -Force"
+    "oneliner": "[Net.ServicePointManager]::SecurityProtocol='Tls12'; $u=[regex]::Match((iwr 'https://www.rarlab.com/download.htm' -UseBasicParsing).Content,'https://www\\.rarlab\\.com/rar/winrar-x64-\\d+\\.exe').Value; $f=\"$env:TEMP\\winrar.exe\"; iwr $u -OutFile $f -UseBasicParsing; gps WinRAR -ea 0|spps -Force; Start-Process $f '/S' -Wait; rm $f -Force",
+    "references": [
+      {
+        "label": "WinRAR Official Download",
+        "url": "https://www.rarlab.com/download.htm"
+      },
+      {
+        "label": "WinRAR Release Notes",
+        "url": "https://www.rarlab.com/rarnew.htm"
+      }
+    ]
   },
   {
     "id": "putty",
@@ -218,7 +294,17 @@
     ],
     "description": "Ukonči PuTTY, nainstaluj nejnovější 64-bit MSI a zkontroluj případné portable kopie.",
     "script_template": "# Aktualizace PuTTY (64-bit MSI)\n[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12\n$WorkDir = 'C:\\Temp\\Mitigace'\nNew-Item -ItemType Directory -Path $WorkDir -Force | Out-Null\n\nWrite-Host '[INFO] Zjišťuji nejnovější 64-bit MSI verzi PuTTY...'\n$Page = Invoke-WebRequest -Uri 'https://www.chiark.greenend.org.uk/~sgtatham/putty/latest.html' -UseBasicParsing\n$Match = [regex]::Match($Page.Content, 'https://the\\.earth\\.li/~sgtatham/putty/latest/w64/putty-64bit-[\\d\\.]+-installer\\.msi')\nif (-not $Match.Success) { throw 'Nepodařilo se najít odkaz na PuTTY 64-bit MSI.' }\n$Installer = Join-Path $WorkDir 'putty-64bit.msi'\nInvoke-WebRequest -Uri $Match.Value -OutFile $Installer -UseBasicParsing\n\nGet-Process putty, pageant, plink -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue\n$Proc = Start-Process msiexec.exe -ArgumentList \"/i `\"$Installer`\" /qn /norestart\" -Wait -PassThru\nif ($Proc.ExitCode -notin 0, 3010) { throw \"Instalace PuTTY selhala s kódem $($Proc.ExitCode)\" }\nWrite-Host '[OK] PuTTY aktualizován.'\nRemove-Item $Installer -Force -ErrorAction SilentlyContinue",
-    "oneliner": "[Net.ServicePointManager]::SecurityProtocol='Tls12'; $u=[regex]::Match((iwr 'https://www.chiark.greenend.org.uk/~sgtatham/putty/latest.html' -UseBasicParsing).Content,'https://the\\.earth\\.li/~sgtatham/putty/latest/w64/putty-64bit-[\\d\\.]+-installer\\.msi').Value; $f=\"$env:TEMP\\putty.msi\"; iwr $u -OutFile $f -UseBasicParsing; gps putty,pageant,plink -ea 0|spps -Force; Start-Process msiexec \"/i `\"$f`\" /qn /norestart\" -Wait; rm $f -Force"
+    "oneliner": "[Net.ServicePointManager]::SecurityProtocol='Tls12'; $u=[regex]::Match((iwr 'https://www.chiark.greenend.org.uk/~sgtatham/putty/latest.html' -UseBasicParsing).Content,'https://the\\.earth\\.li/~sgtatham/putty/latest/w64/putty-64bit-[\\d\\.]+-installer\\.msi').Value; $f=\"$env:TEMP\\putty.msi\"; iwr $u -OutFile $f -UseBasicParsing; gps putty,pageant,plink -ea 0|spps -Force; Start-Process msiexec \"/i `\"$f`\" /qn /norestart\" -Wait; rm $f -Force",
+    "references": [
+      {
+        "label": "PuTTY Official Latest Release",
+        "url": "https://www.chiark.greenend.org.uk/~sgtatham/putty/latest.html"
+      },
+      {
+        "label": "PuTTY Vulnerability Advisories",
+        "url": "https://www.chiark.greenend.org.uk/~sgtatham/putty/wishlist/"
+      }
+    ]
   },
   {
     "id": "winscp",
@@ -241,7 +327,17 @@
     ],
     "description": "Ukonči WinSCP.exe a nainstaluj nejnovější verzi tiše (/VERYSILENT /NORESTART).",
     "script_template": "# Aktualizace WinSCP (tichá instalace)\n[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12\n$WorkDir = 'C:\\Temp\\Mitigace'\nNew-Item -ItemType Directory -Path $WorkDir -Force | Out-Null\n\nWrite-Host '[INFO] Zjišťuji nejnovější verzi WinSCP...'\n$Release = Invoke-RestMethod -Uri 'https://api.github.com/repos/winscp/winscp/releases/latest' -Headers @{ 'User-Agent' = 'MitigaceApp' }\n$Version = $Release.tag_name -replace '^v', ''\n$Url = \"https://sourceforge.net/projects/winscp/files/WinSCP/$Version/WinSCP-$Version-Setup.exe/download\"\n$Installer = Join-Path $WorkDir \"WinSCP-$Version-Setup.exe\"\n\nWrite-Host \"[INFO] Stahuji WinSCP $Version...\"\nInvoke-WebRequest -Uri $Url -OutFile $Installer -UseBasicParsing\n\nGet-Process WinSCP -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue\n$Proc = Start-Process -FilePath $Installer -ArgumentList '/VERYSILENT /NORESTART /ALLUSERS' -Wait -PassThru\nif ($Proc.ExitCode -ne 0) { throw \"Instalace WinSCP selhala s kódem $($Proc.ExitCode)\" }\nWrite-Host \"[OK] WinSCP aktualizován na verzi $Version.\"\nRemove-Item $Installer -Force -ErrorAction SilentlyContinue",
-    "oneliner": "[Net.ServicePointManager]::SecurityProtocol='Tls12'; $v=((irm 'https://api.github.com/repos/winscp/winscp/releases/latest' -Headers @{'User-Agent'='Mitigace'}).tag_name -replace '^v',''); $f=\"$env:TEMP\\winscp.exe\"; iwr \"https://sourceforge.net/projects/winscp/files/WinSCP/$v/WinSCP-$v-Setup.exe/download\" -OutFile $f -UseBasicParsing; gps WinSCP -ea 0|spps -Force; Start-Process $f '/VERYSILENT /NORESTART /ALLUSERS' -Wait; rm $f -Force"
+    "oneliner": "[Net.ServicePointManager]::SecurityProtocol='Tls12'; $v=((irm 'https://api.github.com/repos/winscp/winscp/releases/latest' -Headers @{'User-Agent'='Mitigace'}).tag_name -replace '^v',''); $f=\"$env:TEMP\\winscp.exe\"; iwr \"https://sourceforge.net/projects/winscp/files/WinSCP/$v/WinSCP-$v-Setup.exe/download\" -OutFile $f -UseBasicParsing; gps WinSCP -ea 0|spps -Force; Start-Process $f '/VERYSILENT /NORESTART /ALLUSERS' -Wait; rm $f -Force",
+    "references": [
+      {
+        "label": "WinSCP Official Download",
+        "url": "https://winscp.net/eng/download.php"
+      },
+      {
+        "label": "WinSCP Silent Install Docs",
+        "url": "https://winscp.net/eng/docs/installation#automating"
+      }
+    ]
   },
   {
     "id": "git",
@@ -266,7 +362,17 @@
     ],
     "description": "Aktualizuj Git for Windows z nejnovějšího 64-bit release na GitHubu a ověř pomocí git --version.",
     "script_template": "# Aktualizace Git for Windows (nejnovější 64-bit release z GitHubu)\n[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12\n$WorkDir = 'C:\\Temp\\Mitigace'\nNew-Item -ItemType Directory -Path $WorkDir -Force | Out-Null\n\nWrite-Host '[INFO] Zjišťuji nejnovější verzi Git for Windows...'\n$Release = Invoke-RestMethod -Uri 'https://api.github.com/repos/git-for-windows/git/releases/latest' -Headers @{ 'User-Agent' = 'MitigaceApp' }\n$Asset = $Release.assets | Where-Object { $_.name -match '^Git-.*-64-bit\\.exe$' } | Select-Object -First 1\nif (-not $Asset) { throw 'Nepodařilo se najít 64-bit instalátor Git for Windows.' }\n$Installer = Join-Path $WorkDir $Asset.name\n\nWrite-Host \"[INFO] Stahuji $($Asset.name)...\"\nInvoke-WebRequest -Uri $Asset.browser_download_url -OutFile $Installer -UseBasicParsing\n\nGet-Process git, bash, ssh-agent -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue\n$Proc = Start-Process -FilePath $Installer -ArgumentList '/VERYSILENT /NORESTART /NOCANCEL /SP-' -Wait -PassThru\nif ($Proc.ExitCode -ne 0) { throw \"Instalace Git selhala s kódem $($Proc.ExitCode)\" }\nWrite-Host \"[OK] Git aktualizován: $(& 'C:\\Program Files\\Git\\cmd\\git.exe' --version)\"\nRemove-Item $Installer -Force -ErrorAction SilentlyContinue",
-    "oneliner": "[Net.ServicePointManager]::SecurityProtocol='Tls12'; $u=((irm 'https://api.github.com/repos/git-for-windows/git/releases/latest' -Headers @{'User-Agent'='Mitigace'}).assets|? name -match '^Git-.*-64-bit\\.exe$'|select -First 1).browser_download_url; $f=\"$env:TEMP\\git.exe\"; iwr $u -OutFile $f -UseBasicParsing; gps git,bash -ea 0|spps -Force; Start-Process $f '/VERYSILENT /NORESTART /NOCANCEL /SP-' -Wait; rm $f -Force"
+    "oneliner": "[Net.ServicePointManager]::SecurityProtocol='Tls12'; $u=((irm 'https://api.github.com/repos/git-for-windows/git/releases/latest' -Headers @{'User-Agent'='Mitigace'}).assets|? name -match '^Git-.*-64-bit\\.exe$'|select -First 1).browser_download_url; $f=\"$env:TEMP\\git.exe\"; iwr $u -OutFile $f -UseBasicParsing; gps git,bash -ea 0|spps -Force; Start-Process $f '/VERYSILENT /NORESTART /NOCANCEL /SP-' -Wait; rm $f -Force",
+    "references": [
+      {
+        "label": "Git for Windows Releases",
+        "url": "https://github.com/git-for-windows/git/releases"
+      },
+      {
+        "label": "Git Security Advisories",
+        "url": "https://github.com/git-for-windows/git/security/advisories"
+      }
+    ]
   },
   {
     "id": "vlc",
@@ -289,7 +395,17 @@
     ],
     "description": "Ukonči VLC a nainstaluj nejnovější 64-bit verzi (nebo aplikaci na serveru odinstaluj).",
     "script_template": "# Aktualizace VLC Media Player (64-bit)\n[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12\n$WorkDir = 'C:\\Temp\\Mitigace'\nNew-Item -ItemType Directory -Path $WorkDir -Force | Out-Null\n\nWrite-Host '[INFO] Zjišťuji nejnovější 64-bit verzi VLC...'\n$Page = Invoke-WebRequest -Uri 'https://get.videolan.org/vlc/last/win64/' -UseBasicParsing\n$Match = [regex]::Match($Page.Content, 'vlc-[\\d\\.]+-win64\\.exe')\nif (-not $Match.Success) { throw 'Nepodařilo se najít instalátor VLC win64.' }\n$Url = \"https://get.videolan.org/vlc/last/win64/$($Match.Value)\"\n$Installer = Join-Path $WorkDir $Match.Value\n\nInvoke-WebRequest -Uri $Url -OutFile $Installer -UseBasicParsing\nGet-Process vlc -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue\n$Proc = Start-Process -FilePath $Installer -ArgumentList '/L=1033 /S' -Wait -PassThru\nif ($Proc.ExitCode -ne 0) { throw \"Instalace VLC selhala s kódem $($Proc.ExitCode)\" }\nWrite-Host '[OK] VLC aktualizován.'\nRemove-Item $Installer -Force -ErrorAction SilentlyContinue",
-    "oneliner": "[Net.ServicePointManager]::SecurityProtocol='Tls12'; $m=[regex]::Match((iwr 'https://get.videolan.org/vlc/last/win64/' -UseBasicParsing).Content,'vlc-[\\d\\.]+-win64\\.exe').Value; $f=\"$env:TEMP\\$m\"; iwr \"https://get.videolan.org/vlc/last/win64/$m\" -OutFile $f -UseBasicParsing; gps vlc -ea 0|spps -Force; Start-Process $f '/L=1033 /S' -Wait; rm $f -Force"
+    "oneliner": "[Net.ServicePointManager]::SecurityProtocol='Tls12'; $m=[regex]::Match((iwr 'https://get.videolan.org/vlc/last/win64/' -UseBasicParsing).Content,'vlc-[\\d\\.]+-win64\\.exe').Value; $f=\"$env:TEMP\\$m\"; iwr \"https://get.videolan.org/vlc/last/win64/$m\" -OutFile $f -UseBasicParsing; gps vlc -ea 0|spps -Force; Start-Process $f '/L=1033 /S' -Wait; rm $f -Force",
+    "references": [
+      {
+        "label": "VLC Official Win64 Downloads",
+        "url": "https://get.videolan.org/vlc/last/win64/"
+      },
+      {
+        "label": "VideoLAN Security Advisories",
+        "url": "https://www.videolan.org/security/"
+      }
+    ]
   },
   {
     "id": "filezilla",
@@ -311,7 +427,13 @@
     ],
     "description": "Ukonči FileZilla a nainstaluj nejnovější čistý instalátor z filezilla-project.org (/S).",
     "script_template": "# Kontrola a příprava aktualizace FileZilla\nGet-Process filezilla -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue\n$Exe = 'C:\\Program Files\\FileZilla FTP Client\\filezilla.exe'\nif (Test-Path $Exe) {\n    Write-Host \"[INFO] Aktuální verze FileZilla: $((Get-Item $Exe).VersionInfo.ProductVersion)\"\n}\nWrite-Host '[ACTION] Stáhni čistý instalátor z https://filezilla-project.org/download.php?show_all=1 a spusť: Start-Process FileZilla_setup.exe -ArgumentList \"/S\" -Wait'",
-    "oneliner": ""
+    "oneliner": "",
+    "references": [
+      {
+        "label": "FileZilla Official Downloads",
+        "url": "https://filezilla-project.org/download.php?show_all=1"
+      }
+    ]
   },
   {
     "id": "vcredist",
@@ -338,7 +460,13 @@
     ],
     "description": "Nainstaluj nejnovější VC++ 2015–2022 Redistributable (x64 + x86). Při kódu 3010 naplánuj restart serveru.",
     "script_template": "# Aktualizace Microsoft Visual C++ 2015-2022 Redistributable (x64 + x86)\n[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12\n$WorkDir = 'C:\\Temp\\Mitigace'\nNew-Item -ItemType Directory -Path $WorkDir -Force | Out-Null\n$RebootNeeded = $false\n\nforeach ($Arch in @('x64', 'x86')) {\n    $Url = \"https://aka.ms/vs/17/release/vc_redist.$Arch.exe\"\n    $Installer = Join-Path $WorkDir \"vc_redist.$Arch.exe\"\n    Write-Host \"[INFO] Stahuji Visual C++ Redistributable ($Arch)...\"\n    Invoke-WebRequest -Uri $Url -OutFile $Installer -UseBasicParsing\n    $Proc = Start-Process -FilePath $Installer -ArgumentList '/install /quiet /norestart' -Wait -PassThru\n    if ($Proc.ExitCode -eq 3010) { $RebootNeeded = $true }\n    elseif ($Proc.ExitCode -notin 0, 1638) { throw \"Instalace VC++ ($Arch) selhala s kódem $($Proc.ExitCode)\" }\n    Remove-Item $Installer -Force -ErrorAction SilentlyContinue\n}\nif ($RebootNeeded) {\n    Write-Warning '[REBOOT] Instalace vyžaduje restart serveru pro dokončení náhrady zamčených DLL.'\n} else {\n    Write-Host '[OK] Visual C++ Redistributable aktualizován bez nutnosti restartu.'\n}",
-    "oneliner": "[Net.ServicePointManager]::SecurityProtocol='Tls12'; @('x64','x86')|%{ $f=\"$env:TEMP\\vc_$_.exe\"; iwr \"https://aka.ms/vs/17/release/vc_redist.$_.exe\" -OutFile $f -UseBasicParsing; Start-Process $f '/install /quiet /norestart' -Wait; rm $f -Force }"
+    "oneliner": "[Net.ServicePointManager]::SecurityProtocol='Tls12'; @('x64','x86')|%{ $f=\"$env:TEMP\\vc_$_.exe\"; iwr \"https://aka.ms/vs/17/release/vc_redist.$_.exe\" -OutFile $f -UseBasicParsing; Start-Process $f '/install /quiet /norestart' -Wait; rm $f -Force }",
+    "references": [
+      {
+        "label": "Microsoft Learn – Latest VC++ Redistributable",
+        "url": "https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist"
+      }
+    ]
   },
   {
     "id": "dotnet",
@@ -363,7 +491,17 @@
     ],
     "description": "Aktualizuj .NET Runtime na nejnovější patch, odstraň nepoužívané EOL verze a restartuj IIS/služby.",
     "script_template": "# Audit a aktualizace Microsoft .NET Runtime\n[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12\nWrite-Host '[INFO] Aktuálně nainstalované .NET Runtimes:'\nif (Get-Command dotnet -ErrorAction SilentlyContinue) {\n    dotnet --list-runtimes\n} elseif (Test-Path 'C:\\Program Files\\dotnet\\dotnet.exe') {\n    & 'C:\\Program Files\\dotnet\\dotnet.exe' --list-runtimes\n}\n\n$WorkDir = 'C:\\Temp\\Mitigace'\nNew-Item -ItemType Directory -Path $WorkDir -Force | Out-Null\n$ChannelMeta = Invoke-RestMethod -Uri 'https://dotnetcli.blob.core.windows.net/dotnet/release-metadata/8.0/releases.json'\n$Latest = $ChannelMeta.releases[0]\n$Hosting = $Latest.'aspnetcore-runtime'.files | Where-Object { $_.name -match 'dotnet-hosting-.*-win\\.exe$' } | Select-Object -First 1\nif ($Hosting) {\n    $Installer = Join-Path $WorkDir $Hosting.name\n    Write-Host \"[INFO] Stahuji $($Hosting.name)...\"\n    Invoke-WebRequest -Uri $Hosting.url -OutFile $Installer -UseBasicParsing\n    $Proc = Start-Process -FilePath $Installer -ArgumentList '/install /quiet /norestart' -Wait -PassThru\n    Write-Host \"[OK] Instalace dokončena s kódem $($Proc.ExitCode). Po aktualizaci proveď iisreset / restart .NET služeb.\"\n    Remove-Item $Installer -Force -ErrorAction SilentlyContinue\n}",
-    "oneliner": ""
+    "oneliner": "",
+    "references": [
+      {
+        "label": "Microsoft .NET Official Downloads",
+        "url": "https://dotnet.microsoft.com/en-us/download/dotnet"
+      },
+      {
+        "label": ".NET Support Policy (EOL)",
+        "url": "https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core"
+      }
+    ]
   },
   {
     "id": "java",
@@ -393,7 +531,17 @@
     ],
     "description": "Aktualizuj systémovou Javu (nebo aplikaci vlastnící privátní JRE) a restartuj Java služby.",
     "script_template": "# Audit nainstalovaných verzí Java a stažení nejnovějšího Eclipse Temurin 21 LTS MSI\n[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12\nWrite-Host '[INFO] Zjišťuji aktuální instalace Javy:'\nGet-ItemProperty HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*, HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\* -ErrorAction SilentlyContinue |\n    Where-Object { $_.DisplayName -match 'Java|JDK|JRE|Temurin|Corretto|OpenJDK' } |\n    Select-Object DisplayName, DisplayVersion, UninstallString | Format-Table -AutoSize\n\n$WorkDir = 'C:\\Temp\\Mitigace'\nNew-Item -ItemType Directory -Path $WorkDir -Force | Out-Null\n$Installer = Join-Path $WorkDir 'Temurin21-x64.msi'\n$Url = 'https://api.adoptium.net/v3/installer/latest/21/ga/windows/x64/jdk/hotspot/normal/eclipse'\nWrite-Host '[INFO] Stahuji nejnovější Eclipse Temurin 21 LTS MSI...'\nInvoke-WebRequest -Uri $Url -OutFile $Installer -UseBasicParsing\nWrite-Host \"[INFO] Staženo do $Installer. Po ověření kompatibility spusť:\"\nWrite-Host \"msiexec /i `\"$Installer`\" ADDLOCAL=FeatureMain,FeatureEnvironment,FeatureJarFileRunWith,FeatureJavaHome /qn /norestart\"",
-    "oneliner": ""
+    "oneliner": "",
+    "references": [
+      {
+        "label": "Eclipse Adoptium (Temurin LTS)",
+        "url": "https://adoptium.net/temurin/releases/"
+      },
+      {
+        "label": "Oracle Critical Patch Updates",
+        "url": "https://www.oracle.com/security-alerts/"
+      }
+    ]
   },
   {
     "id": "python",
@@ -416,7 +564,17 @@
     ],
     "description": "Aktualizuj Python z python.org (nebo mateřskou aplikaci u embedded Pythonu) a restartuj služby.",
     "script_template": "# Aktualizace Pythonu (64-bit)\n[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12\n$WorkDir = 'C:\\Temp\\Mitigace'\nNew-Item -ItemType Directory -Path $WorkDir -Force | Out-Null\n\nWrite-Host '[INFO] Zjišťuji nejnovější stabilní verzi Pythonu z python.org...'\n$Page = Invoke-WebRequest -Uri 'https://www.python.org/downloads/windows/' -UseBasicParsing\n$Match = [regex]::Match($Page.Content, 'https://www\\.python\\.org/ftp/python/3\\.\\d+\\.\\d+/python-3\\.\\d+\\.\\d+-amd64\\.exe')\nif (-not $Match.Success) { throw 'Nepodařilo se najít instalátor Pythonu.' }\n$Installer = Join-Path $WorkDir 'python-amd64.exe'\nInvoke-WebRequest -Uri $Match.Value -OutFile $Installer -UseBasicParsing\n\n$Proc = Start-Process -FilePath $Installer -ArgumentList '/quiet InstallAllUsers=1 PrependPath=1 Include_test=0' -Wait -PassThru\nif ($Proc.ExitCode -ne 0) { throw \"Instalace Pythonu selhala s kódem $($Proc.ExitCode)\" }\nWrite-Host '[OK] Python aktualizován.'\nRemove-Item $Installer -Force -ErrorAction SilentlyContinue",
-    "oneliner": "[Net.ServicePointManager]::SecurityProtocol='Tls12'; $u=[regex]::Match((iwr 'https://www.python.org/downloads/windows/' -UseBasicParsing).Content,'https://www\\.python\\.org/ftp/python/3\\.\\d+\\.\\d+/python-3\\.\\d+\\.\\d+-amd64\\.exe').Value; $f=\"$env:TEMP\\python.exe\"; iwr $u -OutFile $f -UseBasicParsing; Start-Process $f '/quiet InstallAllUsers=1 PrependPath=1 Include_test=0' -Wait; rm $f -Force"
+    "oneliner": "[Net.ServicePointManager]::SecurityProtocol='Tls12'; $u=[regex]::Match((iwr 'https://www.python.org/downloads/windows/' -UseBasicParsing).Content,'https://www\\.python\\.org/ftp/python/3\\.\\d+\\.\\d+/python-3\\.\\d+\\.\\d+-amd64\\.exe').Value; $f=\"$env:TEMP\\python.exe\"; iwr $u -OutFile $f -UseBasicParsing; Start-Process $f '/quiet InstallAllUsers=1 PrependPath=1 Include_test=0' -Wait; rm $f -Force",
+    "references": [
+      {
+        "label": "Python Windows Releases",
+        "url": "https://www.python.org/downloads/windows/"
+      },
+      {
+        "label": "Python Security Response",
+        "url": "https://www.python.org/news/security/"
+      }
+    ]
   },
   {
     "id": "nodejs",
@@ -439,7 +597,17 @@
     ],
     "description": "Nainstaluj nejnovější Node.js LTS 64-bit MSI a restartuj běžící Node.js služby.",
     "script_template": "# Aktualizace Node.js na nejnovější LTS 64-bit MSI\n[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12\n$WorkDir = 'C:\\Temp\\Mitigace'\nNew-Item -ItemType Directory -Path $WorkDir -Force | Out-Null\n\n$Index = Invoke-RestMethod -Uri 'https://nodejs.org/dist/index.json'\n$Lts = $Index | Where-Object { $_.lts -ne $false } | Select-Object -First 1\n$Version = $Lts.version\n$Url = \"https://nodejs.org/dist/$Version/node-$Version-x64.msi\"\n$Installer = Join-Path $WorkDir \"node-$Version-x64.msi\"\n\nWrite-Host \"[INFO] Stahuji Node.js LTS $Version...\"\nInvoke-WebRequest -Uri $Url -OutFile $Installer -UseBasicParsing\n$Proc = Start-Process msiexec.exe -ArgumentList \"/i `\"$Installer`\" /qn /norestart\" -Wait -PassThru\nif ($Proc.ExitCode -notin 0, 3010) { throw \"Instalace Node.js selhala s kódem $($Proc.ExitCode)\" }\nWrite-Host \"[OK] Node.js aktualizován na $Version. Restartuj Node.js služby.\"\nRemove-Item $Installer -Force -ErrorAction SilentlyContinue",
-    "oneliner": "[Net.ServicePointManager]::SecurityProtocol='Tls12'; $v=((irm 'https://nodejs.org/dist/index.json'|? lts -ne $false|select -First 1).version); $f=\"$env:TEMP\\node.msi\"; iwr \"https://nodejs.org/dist/$v/node-$v-x64.msi\" -OutFile $f -UseBasicParsing; Start-Process msiexec \"/i `\"$f`\" /qn /norestart\" -Wait; rm $f -Force"
+    "oneliner": "[Net.ServicePointManager]::SecurityProtocol='Tls12'; $v=((irm 'https://nodejs.org/dist/index.json'|? lts -ne $false|select -First 1).version); $f=\"$env:TEMP\\node.msi\"; iwr \"https://nodejs.org/dist/$v/node-$v-x64.msi\" -OutFile $f -UseBasicParsing; Start-Process msiexec \"/i `\"$f`\" /qn /norestart\" -Wait; rm $f -Force",
+    "references": [
+      {
+        "label": "Node.js Official Downloads",
+        "url": "https://nodejs.org/en/download"
+      },
+      {
+        "label": "Node.js Security Releases",
+        "url": "https://nodejs.org/en/blog/vulnerability"
+      }
+    ]
   },
   {
     "id": "openssh",
@@ -462,7 +630,17 @@
     ],
     "description": "Aktualizuj Win32-OpenSSH na nejnovější MSI a restartuj službu sshd.",
     "script_template": "# Aktualizace Win32-OpenSSH (nejnovější MSI z GitHubu PowerShell/Win32-OpenSSH)\n[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12\n$WorkDir = 'C:\\Temp\\Mitigace'\nNew-Item -ItemType Directory -Path $WorkDir -Force | Out-Null\n\n$Release = Invoke-RestMethod -Uri 'https://api.github.com/repos/PowerShell/Win32-OpenSSH/releases/latest' -Headers @{ 'User-Agent' = 'MitigaceApp' }\n$Asset = $Release.assets | Where-Object { $_.name -match 'OpenSSH-Win64.*\\.msi$' } | Select-Object -First 1\nif (-not $Asset) { throw 'Nepodařilo se najít OpenSSH Win64 MSI.' }\n$Installer = Join-Path $WorkDir $Asset.name\n\nWrite-Host \"[INFO] Stahuji $($Asset.name)...\"\nInvoke-WebRequest -Uri $Asset.browser_download_url -OutFile $Installer -UseBasicParsing\n$Proc = Start-Process msiexec.exe -ArgumentList \"/i `\"$Installer`\" /qn /norestart\" -Wait -PassThru\nif ($Proc.ExitCode -notin 0, 3010) { throw \"Instalace OpenSSH selhala s kódem $($Proc.ExitCode)\" }\nif (Get-Service sshd -ErrorAction SilentlyContinue) {\n    Restart-Service sshd -Force\n    Write-Host '[OK] Služba sshd restartována.'\n}\nRemove-Item $Installer -Force -ErrorAction SilentlyContinue",
-    "oneliner": "[Net.ServicePointManager]::SecurityProtocol='Tls12'; $u=((irm 'https://api.github.com/repos/PowerShell/Win32-OpenSSH/releases/latest' -Headers @{'User-Agent'='Mitigace'}).assets|? name -match 'OpenSSH-Win64.*\\.msi$'|select -First 1).browser_download_url; $f=\"$env:TEMP\\openssh.msi\"; iwr $u -OutFile $f -UseBasicParsing; Start-Process msiexec \"/i `\"$f`\" /qn /norestart\" -Wait; Restart-Service sshd -Force -ea 0; rm $f -Force"
+    "oneliner": "[Net.ServicePointManager]::SecurityProtocol='Tls12'; $u=((irm 'https://api.github.com/repos/PowerShell/Win32-OpenSSH/releases/latest' -Headers @{'User-Agent'='Mitigace'}).assets|? name -match 'OpenSSH-Win64.*\\.msi$'|select -First 1).browser_download_url; $f=\"$env:TEMP\\openssh.msi\"; iwr $u -OutFile $f -UseBasicParsing; Start-Process msiexec \"/i `\"$f`\" /qn /norestart\" -Wait; Restart-Service sshd -Force -ea 0; rm $f -Force",
+    "references": [
+      {
+        "label": "Win32-OpenSSH GitHub Releases",
+        "url": "https://github.com/PowerShell/Win32-OpenSSH/releases"
+      },
+      {
+        "label": "Microsoft Learn – OpenSSH for Windows",
+        "url": "https://learn.microsoft.com/en-us/windows-server/administration/openssh/openssh_install_firstuse"
+      }
+    ]
   },
   {
     "id": "openssl",
@@ -487,7 +665,13 @@
     ],
     "description": "Aktualizuj aplikaci vlastnící knihovnu OpenSSL v {file_path_or_default} a restartuj její službu.",
     "script_template": "# Diagnostika knihovny OpenSSL na serveru\n$Path = '{file_path}'\nif ($Path -and (Test-Path -LiteralPath $Path)) {\n    $Info = (Get-Item -LiteralPath $Path).VersionInfo\n    Write-Host \"[INFO] Soubor: $Path\"\n    Write-Host \"[INFO] Produkt: $($Info.ProductName) | Verze: $($Info.FileVersion) | Výrobce: $($Info.CompanyName)\"\n    Write-Host '[ACTION] Aktualizuj mateřskou aplikaci vlastnící tuto složku a restartuj její službu.'\n} else {\n    Write-Host '[INFO] Vyhledávám výskyty openssl.exe / libcrypto*.dll v Program Files...'\n    Get-ChildItem 'C:\\Program Files', 'C:\\Program Files (x86)' -Include 'openssl.exe','libcrypto*.dll' -Recurse -ErrorAction SilentlyContinue |\n        Select-Object FullName, @{N='Version';E={$_.VersionInfo.FileVersion}} | Format-Table -AutoSize\n}",
-    "oneliner": ""
+    "oneliner": "",
+    "references": [
+      {
+        "label": "OpenSSL Vulnerabilities Advisory",
+        "url": "https://www.openssl.org/news/vulnerabilities.html"
+      }
+    ]
   },
   {
     "id": "curl",
@@ -511,7 +695,17 @@
     ],
     "description": "U System32\\curl.exe aplikuj Windows Update (restart OS), jinak aktualizuj mateřskou aplikaci.",
     "script_template": "# Kontrola verze a původu curl.exe\n$Path = '{file_path}'\nif (-not $Path) { $Path = 'C:\\Windows\\System32\\curl.exe' }\nif (Test-Path -LiteralPath $Path) {\n    Write-Host \"[INFO] Soubor: $Path\"\n    & $Path --version | Select-Object -First 2\n    if ($Path -like 'C:\\Windows\\System32\\*') {\n        Write-Host '[ACTION] Vestavěný Windows curl -> nainstaluj Windows Cumulative Update (vyžaduje restart OS).'\n    } else {\n        Write-Host '[ACTION] Externí curl / libcurl -> aktualizuj aplikaci v dané složce.'\n    }\n}",
-    "oneliner": ""
+    "oneliner": "",
+    "references": [
+      {
+        "label": "cURL Security Advisories",
+        "url": "https://curl.se/docs/security.html"
+      },
+      {
+        "label": "Microsoft Update Catalog",
+        "url": "https://www.catalog.update.microsoft.com/"
+      }
+    ]
   },
   {
     "id": "smbv1",
@@ -535,7 +729,13 @@
     ],
     "description": "Zakaž protokol SMBv1 (Set-SmbServerConfiguration + registr SMB1=0) a restartuj server.",
     "script_template": "# Zakázání protokolu SMBv1 na Windows Serveru\nWrite-Host '[INFO] Kontroluji stav SMBv1...'\n$SmbCfg = Get-SmbServerConfiguration\nWrite-Host \"Aktuální EnableSMB1Protocol: $($SmbCfg.EnableSMB1Protocol)\"\n\nSet-SmbServerConfiguration -EnableSMB1Protocol $false -Force\nif (Get-Command Disable-WindowsOptionalFeature -ErrorAction SilentlyContinue) {\n    Disable-WindowsOptionalFeature -Online -FeatureName SMB1Protocol -NoRestart -ErrorAction SilentlyContinue | Out-Null\n}\nif (Get-Command Remove-WindowsFeature -ErrorAction SilentlyContinue) {\n    Remove-WindowsFeature FS-SMB1 -ErrorAction SilentlyContinue | Out-Null\n}\nSet-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\LanmanServer\\Parameters' -Name 'SMB1' -Type DWord -Value 0 -Force\nWrite-Warning '[REBOOT] SMBv1 zakázán. Pro plné uplatnění je NUTNÝ restart serveru.'",
-    "oneliner": "Set-SmbServerConfiguration -EnableSMB1Protocol $false -Force; Set-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\LanmanServer\\Parameters' -Name SMB1 -Type DWord -Value 0 -Force; Write-Warning 'SMBv1 zakázán – nutný restart OS'"
+    "oneliner": "Set-SmbServerConfiguration -EnableSMB1Protocol $false -Force; Set-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\LanmanServer\\Parameters' -Name SMB1 -Type DWord -Value 0 -Force; Write-Warning 'SMBv1 zakázán – nutný restart OS'",
+    "references": [
+      {
+        "label": "Microsoft Learn – How to disable SMBv1",
+        "url": "https://learn.microsoft.com/en-us/windows-server/storage/file-server/troubleshoot/detect-enable-and-disable-smbv1-v2-v3"
+      }
+    ]
   },
   {
     "id": "tls_weak",
@@ -561,7 +761,13 @@
     ],
     "description": "Zakaž SSL/TLS 1.0/1.1 v SCHANNEL, povol TLS 1.2 a restartuj server.",
     "script_template": "# Hardening SCHANNEL: zakázání SSL 2.0/3.0, TLS 1.0, TLS 1.1 a povolení TLS 1.2\n$Base = 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\SecurityProviders\\SCHANNEL\\Protocols'\n$DisableList = @('SSL 2.0', 'SSL 3.0', 'TLS 1.0', 'TLS 1.1')\nforeach ($Proto in $DisableList) {\n    foreach ($Side in @('Server', 'Client')) {\n        $Key = \"$Base\\$Proto\\$Side\"\n        New-Item -Path $Key -Force | Out-Null\n        New-ItemProperty -Path $Key -Name 'Enabled' -Value 0 -PropertyType DWord -Force | Out-Null\n        New-ItemProperty -Path $Key -Name 'DisabledByDefault' -Value 1 -PropertyType DWord -Force | Out-Null\n    }\n}\nforeach ($Side in @('Server', 'Client')) {\n    $Key = \"$Base\\TLS 1.2\\$Side\"\n    New-Item -Path $Key -Force | Out-Null\n    New-ItemProperty -Path $Key -Name 'Enabled' -Value 1 -PropertyType DWord -Force | Out-Null\n    New-ItemProperty -Path $Key -Name 'DisabledByDefault' -Value 0 -PropertyType DWord -Force | Out-Null\n}\nWrite-Warning '[REBOOT] SCHANNEL protokoly nastaveny (TLS 1.0/1.1/SSL zakázány, TLS 1.2 povolen). Pro aplikování je NUTNÝ restart serveru.'",
-    "oneliner": "$b='HKLM:\\SYSTEM\\CurrentControlSet\\Control\\SecurityProviders\\SCHANNEL\\Protocols'; @('SSL 2.0','SSL 3.0','TLS 1.0','TLS 1.1')|%{$p=$_;@('Server','Client')|%{$k=\"$b\\$p\\$_\";ni $k -Force|Out-Null;sp $k Enabled 0 -Type DWord -Force;sp $k DisabledByDefault 1 -Type DWord -Force}}; @('Server','Client')|%{$k=\"$b\\TLS 1.2\\$_\";ni $k -Force|Out-Null;sp $k Enabled 1 -Type DWord -Force;sp $k DisabledByDefault 0 -Type DWord -Force}; Write-Warning 'SCHANNEL nastaven – nutný restart OS'"
+    "oneliner": "$b='HKLM:\\SYSTEM\\CurrentControlSet\\Control\\SecurityProviders\\SCHANNEL\\Protocols'; @('SSL 2.0','SSL 3.0','TLS 1.0','TLS 1.1')|%{$p=$_;@('Server','Client')|%{$k=\"$b\\$p\\$_\";ni $k -Force|Out-Null;sp $k Enabled 0 -Type DWord -Force;sp $k DisabledByDefault 1 -Type DWord -Force}}; @('Server','Client')|%{$k=\"$b\\TLS 1.2\\$_\";ni $k -Force|Out-Null;sp $k Enabled 1 -Type DWord -Force;sp $k DisabledByDefault 0 -Type DWord -Force}; Write-Warning 'SCHANNEL nastaven – nutný restart OS'",
+    "references": [
+      {
+        "label": "Microsoft Learn – TLS Registry Settings (SCHANNEL)",
+        "url": "https://learn.microsoft.com/en-us/windows-server/security/tls/tls-registry-settings"
+      }
+    ]
   },
   {
     "id": "winverifytrust",
@@ -582,7 +788,13 @@
     ],
     "description": "Nastav v registru EnableCertPaddingCheck = 1 (64-bit i WOW6432Node) a restartuj server.",
     "script_template": "# Mitigace CVE-2013-3900 (WinVerifyTrust Signature Validation)\n$Keys = @(\n    'HKLM:\\Software\\Microsoft\\Cryptography\\Wintrust\\Config',\n    'HKLM:\\Software\\Wow6432Node\\Microsoft\\Cryptography\\Wintrust\\Config'\n)\nforeach ($Key in $Keys) {\n    if (-not (Test-Path $Key)) { New-Item -Path $Key -Force | Out-Null }\n    New-ItemProperty -Path $Key -Name 'EnableCertPaddingCheck' -Value '1' -PropertyType String -Force | Out-Null\n    Write-Host \"[OK] Nastaveno EnableCertPaddingCheck=1 v $Key\"\n}\nWrite-Warning '[REBOOT] Pro úplné uplatnění změny je vyžadován restart serveru.'",
-    "oneliner": "@('HKLM:\\Software\\Microsoft\\Cryptography\\Wintrust\\Config','HKLM:\\Software\\Wow6432Node\\Microsoft\\Cryptography\\Wintrust\\Config')|%{ni $_ -Force|Out-Null; sp $_ EnableCertPaddingCheck '1' -Force}; Write-Warning 'EnableCertPaddingCheck=1 nastaven – nutný restart OS'"
+    "oneliner": "@('HKLM:\\Software\\Microsoft\\Cryptography\\Wintrust\\Config','HKLM:\\Software\\Wow6432Node\\Microsoft\\Cryptography\\Wintrust\\Config')|%{ni $_ -Force|Out-Null; sp $_ EnableCertPaddingCheck '1' -Force}; Write-Warning 'EnableCertPaddingCheck=1 nastaven – nutný restart OS'",
+    "references": [
+      {
+        "label": "Microsoft MSRC – CVE-2013-3900 Guidance",
+        "url": "https://msrc.microsoft.com/update-guide/vulnerability/CVE-2013-3900"
+      }
+    ]
   },
   {
     "id": "rdp_nla",
@@ -603,7 +815,13 @@
     ],
     "description": "Zapni RDP NLA a TLS vrstvu v registru RDP-Tcp a restartuj TermService / server.",
     "script_template": "# Hardening RDP: vynucení NLA a TLS zabezpečení\n$RdpKey = 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Terminal Server\\WinStations\\RDP-Tcp'\nSet-ItemProperty -Path $RdpKey -Name 'UserAuthentication' -Type DWord -Value 1 -Force\nSet-ItemProperty -Path $RdpKey -Name 'SecurityLayer' -Type DWord -Value 2 -Force\nSet-ItemProperty -Path $RdpKey -Name 'MinEncryptionLevel' -Type DWord -Value 3 -Force\nWrite-Host '[OK] RDP NLA (UserAuthentication=1) a TLS (SecurityLayer=2) zapnuty.'\nWrite-Warning '[INFO] Pro okamžité uplatnění restartuj službu TermService nebo server.'",
-    "oneliner": "$k='HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Terminal Server\\WinStations\\RDP-Tcp'; sp $k UserAuthentication 1 -Type DWord -Force; sp $k SecurityLayer 2 -Type DWord -Force; sp $k MinEncryptionLevel 3 -Type DWord -Force; Write-Host '[OK] RDP NLA a TLS zapnuty'"
+    "oneliner": "$k='HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Terminal Server\\WinStations\\RDP-Tcp'; sp $k UserAuthentication 1 -Type DWord -Force; sp $k SecurityLayer 2 -Type DWord -Force; sp $k MinEncryptionLevel 3 -Type DWord -Force; Write-Host '[OK] RDP NLA a TLS zapnuty'",
+    "references": [
+      {
+        "label": "Microsoft Learn – Configure NLA for RDS/RDP",
+        "url": "https://learn.microsoft.com/en-us/windows-server/remote/remote-desktop-services/clients/remote-desktop-allow-access"
+      }
+    ]
   },
   {
     "id": "print_spooler",
@@ -627,7 +845,13 @@
     ],
     "description": "Zastav a zakaž službu Print Spooler (pokud server netiskne).",
     "script_template": "# Zastavení a zakázání služby Print Spooler (pokud server netiskne)\n$Svc = Get-Service -Name Spooler -ErrorAction SilentlyContinue\nif ($Svc) {\n    if ($Svc.Status -eq 'Running') { Stop-Service -Name Spooler -Force }\n    Set-Service -Name Spooler -StartupType Disabled\n    Write-Host '[OK] Služba Print Spooler byla zastavena a zakázána.'\n} else {\n    Write-Host '[INFO] Služba Spooler nebyla nalezena.'\n}",
-    "oneliner": "Stop-Service Spooler -Force -ea 0; Set-Service Spooler -StartupType Disabled; Write-Host '[OK] Print Spooler zastaven a zakázán'"
+    "oneliner": "Stop-Service Spooler -Force -ea 0; Set-Service Spooler -StartupType Disabled; Write-Host '[OK] Print Spooler zastaven a zakázán'",
+    "references": [
+      {
+        "label": "Microsoft MSRC – CVE-2021-34527 (PrintNightmare)",
+        "url": "https://msrc.microsoft.com/update-guide/vulnerability/CVE-2021-34527"
+      }
+    ]
   },
   {
     "id": "vmware_tools",
@@ -649,7 +873,13 @@
     ],
     "description": "Aktualizuj VMware Tools (z vCenter nebo ISO) a naplánuj restart serveru.",
     "script_template": "# Kontrola verze VMware Tools a tichá instalace z připojeného ISO\n$VmExe = 'C:\\Program Files\\VMware\\VMware Tools\\vmtoolsd.exe'\nif (Test-Path $VmExe) {\n    Write-Host \"[INFO] Aktuální verze VMware Tools: $(& $VmExe -v)\"\n}\n$CdSetup = Get-PSDrive -PSProvider FileSystem | ForEach-Object { Join-Path $_.Root 'setup64.exe' } | Where-Object { Test-Path $_ } | Select-Object -First 1\nif ($CdSetup) {\n    Write-Host \"[INFO] Nalezen instalátor $CdSetup, spouštím tichou aktualizaci...\"\n    $Proc = Start-Process -FilePath $CdSetup -ArgumentList '/S /v \"/qn REBOOT=ReallySuppress\"' -Wait -PassThru\n    Write-Warning \"[REBOOT] Instalace dokončena (kód $($Proc.ExitCode)). Naplánuj restart serveru.\"\n} else {\n    Write-Host '[ACTION] Připoj ISO VMware Tools z vCenter a spusť setup64.exe /S /v \"/qn REBOOT=ReallySuppress\"'\n}",
-    "oneliner": ""
+    "oneliner": "",
+    "references": [
+      {
+        "label": "Broadcom / VMware Tools Documentation",
+        "url": "https://techdocs.broadcom.com/us/en/vmware-cis/vsphere/tools/"
+      }
+    ]
   },
   {
     "id": "sql_server",
@@ -673,7 +903,13 @@
     ],
     "description": "Zazálohuj DB, nainstaluj nejnovější SQL Server CU/GDR {kb_or_empty} v servisním okně a ověř služby.",
     "script_template": "# Zjištění instancí a verzí Microsoft SQL Serveru\nWrite-Host '[INFO] Zjišťuji nainstalované instance SQL Serveru...'\nGet-Service | Where-Object { $_.Name -match '^MSSQL' } | Select-Object Name, DisplayName, Status | Format-Table -AutoSize\n$SqlKey = 'HKLM:\\SOFTWARE\\Microsoft\\Microsoft SQL Server\\Instance Names\\SQL'\nif (Test-Path $SqlKey) {\n    $Instances = (Get-ItemProperty $SqlKey).PSObject.Properties | Where-Object { $_.Name -notlike 'PS*' }\n    foreach ($Inst in $Instances) {\n        $SetupKey = \"HKLM:\\SOFTWARE\\Microsoft\\Microsoft SQL Server\\$($Inst.Value)\\Setup\"\n        $Info = Get-ItemProperty $SetupKey -ErrorAction SilentlyContinue\n        Write-Host \"Instance: $($Inst.Name) | Verze: $($Info.PatchLevel) | Edice: $($Info.Edition)\"\n    }\n}\nWrite-Host '[ACTION] Stáhni SQL Server CU/GDR balíček a spusť v servisním okně: SQLServer20xx-KBxxxxxxx-x64.exe /Action=Patch /AllInstances /IAcceptSQLServerLicenseTerms /Quiet'",
-    "oneliner": ""
+    "oneliner": "",
+    "references": [
+      {
+        "label": "Microsoft Learn – Latest SQL Server Updates (CU/GDR)",
+        "url": "https://learn.microsoft.com/en-us/troubleshoot/sql/releases/download-and-install-latest-updates"
+      }
+    ]
   },
   {
     "id": "apache_tomcat",
@@ -698,7 +934,17 @@
     ],
     "description": "Zazálohuj konfiguraci, zastav službu Apache/Tomcat, proveď upgrade a službu znovu spusť.",
     "script_template": "# Audit služeb Apache / Tomcat před aktualizací\nWrite-Host '[INFO] Nalezené služby Apache/Tomcat:'\nGet-Service | Where-Object { $_.Name -match 'Tomcat|Apache' -or $_.DisplayName -match 'Tomcat|Apache' } |\n    Select-Object Name, DisplayName, Status | Format-Table -AutoSize\nWrite-Host '[ACTION] 1. Zazálohuj conf/ a webapps/ z: {file_path_or_default}'\nWrite-Host '[ACTION] 2. Zastav službu, aktualizuj verzi a službu opět spusť.'",
-    "oneliner": ""
+    "oneliner": "",
+    "references": [
+      {
+        "label": "Apache Tomcat Security Advisories",
+        "url": "https://tomcat.apache.org/security.html"
+      },
+      {
+        "label": "Apache HTTP Server Vulnerabilities",
+        "url": "https://httpd.apache.org/security/vulnerabilities_24.html"
+      }
+    ]
   },
   {
     "id": "windows_kb",
@@ -727,6 +973,16 @@
     ],
     "description": "Nainstaluj Windows aktualizaci {kb_or_latest} přes Windows Update / wusa.exe a restartuj server.",
     "script_template": "# Kontrola a instalace Windows bezpečnostní aktualizace ({kb_or_latest})\n$TargetKB = '{kb_first}'\nif ($TargetKB) {\n    if (Get-HotFix -Id $TargetKB -ErrorAction SilentlyContinue) {\n        Write-Host \"[OK] Aktualizace $TargetKB je již na serveru nainstalována.\"\n        return\n    }\n    Write-Host \"[INFO] Aktualizace $TargetKB chybí. Spouštím aktualizaci...\"\n}\n\nif (Get-Module -ListAvailable -Name PSWindowsUpdate) {\n    Import-Module PSWindowsUpdate\n    if ($TargetKB) {\n        Install-WindowsUpdate -KBArticleID $TargetKB -AcceptAll -IgnoreReboot -Verbose\n    } else {\n        Install-WindowsUpdate -MicrosoftUpdate -AcceptAll -IgnoreReboot -Verbose\n    }\n} else {\n    Write-Host '[INFO] Spouštím nativní Windows Update scan (UsoClient)...'\n    Start-Process -FilePath 'UsoClient.exe' -ArgumentList 'StartInteractiveScan' -NoNewWindow\n    Write-Host '[TIP] Pro přímou instalaci stáhni .msu z https://www.catalog.update.microsoft.com/ a spusť:'\n    Write-Host \"wusa.exe `\"C:\\Temp\\Mitigace\\$TargetKB.msu`\" /quiet /norestart\"\n}\nWrite-Warning '[REBOOT] Po instalaci Windows aktualizace je NUTNÝ restart serveru.'",
-    "oneliner": "$kb='{kb_first}'; if($kb -and (Get-HotFix -Id $kb -ea 0)){Write-Host \"[OK] $kb již nainstalováno\"}elseif(Get-Module -ListAvailable PSWindowsUpdate){Import-Module PSWindowsUpdate; if($kb){Install-WindowsUpdate -KBArticleID $kb -AcceptAll -IgnoreReboot}else{Install-WindowsUpdate -MicrosoftUpdate -AcceptAll -IgnoreReboot}}else{Start-Process UsoClient.exe StartInteractiveScan}"
+    "oneliner": "$kb='{kb_first}'; if($kb -and (Get-HotFix -Id $kb -ea 0)){Write-Host \"[OK] $kb již nainstalováno\"}elseif(Get-Module -ListAvailable PSWindowsUpdate){Import-Module PSWindowsUpdate; if($kb){Install-WindowsUpdate -KBArticleID $kb -AcceptAll -IgnoreReboot}else{Install-WindowsUpdate -MicrosoftUpdate -AcceptAll -IgnoreReboot}}else{Start-Process UsoClient.exe StartInteractiveScan}",
+    "references": [
+      {
+        "label": "Microsoft Security Update Guide (MSRC)",
+        "url": "https://msrc.microsoft.com/update-guide/"
+      },
+      {
+        "label": "Microsoft Update Catalog",
+        "url": "https://www.catalog.update.microsoft.com/"
+      }
+    ]
   }
 ]

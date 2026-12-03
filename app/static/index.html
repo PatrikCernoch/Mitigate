@@ -370,6 +370,52 @@
       padding-bottom: 2px;
     }
 
+    /* Reference links */
+    .refs-row {
+      margin-top: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .refs-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin-right: 4px;
+    }
+    .ref-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 6px;
+      text-decoration: none;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .ref-vendor {
+      color: #bae6fd;
+      background: rgba(14, 165, 233, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+    }
+    .ref-vendor:hover { background: rgba(14, 165, 233, 0.22); }
+    .ref-kb {
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(251, 191, 36, 0.32);
+    }
+    .ref-kb:hover { background: rgba(245, 158, 11, 0.24); }
+    .ref-cve {
+      color: #fda4af;
+      background: rgba(244, 63, 94, 0.12);
+      border: 1px solid rgba(251, 113, 133, 0.3);
+    }
+    .ref-cve:hover { background: rgba(244, 63, 94, 0.24); }
+
     /* Code */
     .code-block {
       background: #020617; border: 1px solid #1e293b; border-radius: 8px;
@@ -1132,6 +1178,12 @@
                       <div class="oneliner-code">${highlightPowerShell(a.oneliner)}</div>
                     </div>
                   ` : ''}
+                  ${(a.references && a.references.length) ? `
+                    <div class="refs-row">
+                      <span class="refs-label">Reference:</span>
+                      ${a.references.map(ref => `<a class="ref-link ref-${esc(ref.kind || 'vendor')}" href="${esc(ref.url)}" target="_blank" rel="noopener noreferrer">${esc(ref.label)} ↗</a>`).join('')}
+                    </div>
+                  ` : ''}
                   ${showInlineScript ? `
                     <div class="inline-script-box">
                       <div class="muted" style="margin-bottom:6px; font-size:12px;">
@@ -1255,6 +1307,11 @@
                     </td>
                     <td>
                       <ul class="bullet-list">${(f.steps || [f.description]).map(st => `<li>${formatRichText(st)}</li>`).join('')}</ul>
+                      ${(f.references && f.references.length) ? `
+                        <div class="refs-row" style="margin-top:6px;">
+                          ${f.references.slice(0, 4).map(ref => `<a class="ref-link ref-${esc(ref.kind || 'vendor')}" href="${esc(ref.url)}" target="_blank" rel="noopener noreferrer">${esc(ref.label)} ↗</a>`).join('')}
+                        </div>
+                      ` : ''}
                     </td>
                     <td>
                       <div class="btn-row" style="gap:6px;">

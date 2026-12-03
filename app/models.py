@@ -76,6 +76,7 @@ class RemediationResult:
     steps: List[str]
     script: str
     oneliner: str = ""
+    references: List[Dict[str, str]] = field(default_factory=list)
     raw_data: Dict[str, str] = field(default_factory=dict)
 
 
@@ -92,6 +93,7 @@ class ServerAction:
     description: str
     script: str
     oneliner: str = ""
+    references: List[Dict[str, str]] = field(default_factory=list)
     affected_count: int = 1
     cves: List[str] = field(default_factory=list)
     file_paths: List[str] = field(default_factory=list)

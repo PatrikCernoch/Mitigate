@@ -35,6 +35,43 @@ def _safe_ps_single_quoted(value: str) -> str:
     return (value or "").replace("'", "''")
 
 
+def _build_references(
+    static_refs: List[Dict[str, str]],
+    kbs: List[str],
+    cves: List[str],
+    max_cves: int = 5,
+) -> List[Dict[str, str]]:
+    """Combine official vendor references with dynamic KB and NVD CVE links (deduplicated by URL)."""
+    combined: List[Dict[str, str]] = []
+    seen_urls = set()
+
+    def _add(label: str, url: str, kind: str) -> None:
+        if url and url not in seen_urls:
+            seen_urls.add(url)
+            combined.append({"label": label, "url": url, "kind": kind})
+
+    for ref in static_refs or []:
+        _add(ref.get("label", "Dokumentace"), ref.get("url", ""), ref.get("kind", "vendor"))
+
+    for kb in kbs:
+        kb_num = kb[2:] if kb.upper().startswith("KB") else kb
+        _add(
+            f"Microsoft Update Catalog ({kb})",
+            f"https://www.catalog.update.microsoft.com/Search.aspx?q={kb}",
+            "kb",
+        )
+        _add(
+            f"Microsoft Support ({kb})",
+            f"https://support.microsoft.com/help/{kb_num}",
+            "kb",
+        )
+
+    for cve in cves[:max_cves]:
+        _add(f"NVD – {cve}", f"https://nvd.nist.gov/vuln/detail/{cve}", "cve")
+
+    return combined
+
+
 class RemediationEngine:
     def __init__(
         self,
@@ -182,6 +219,7 @@ class RemediationEngine:
                 if raw_oneliner
                 else ""
             )
+            references = _build_references(rule.get("references") or [], kbs, cves)
             return RemediationResult(
                 row_number=row.row_number,
                 hostname=row.hostname,
@@ -202,6 +240,7 @@ class RemediationEngine:
                 steps=steps,
                 script=script,
                 oneliner=oneliner,
+                references=references,
                 raw_data=row.raw_data,
             )
 
@@ -245,6 +284,7 @@ class RemediationEngine:
             description=fallback_desc,
             steps=fallback_steps,
             script=fallback_script,
+            references=_build_references([], kbs, cves),
             raw_data=row.raw_data,
         )
 
@@ -296,6 +336,14 @@ class RemediationEngine:
                 merged_paths = list(
                     OrderedDict.fromkeys(r.file_path for r in related if r.file_path)
                 )
+                merged_kbs = list(
+                    OrderedDict.fromkeys(k for r in related for k in r.detected_kbs)
+                )
+                merged_refs = _build_references(
+                    [ref for ref in item.references if ref.get("kind") == "vendor"],
+                    merged_kbs,
+                    merged_cves,
+                )
                 server_actions.append(
                     ServerAction(
                         rule_id=item.rule_id,
@@ -309,6 +357,7 @@ class RemediationEngine:
                         description=item.description,
                         script=item.script,
                         oneliner=item.oneliner,
+                        references=merged_refs,
                         affected_count=len(related),
                         cves=merged_cves,
                         file_paths=merged_paths,

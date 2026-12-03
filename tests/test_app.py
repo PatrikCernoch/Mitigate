@@ -43,6 +43,10 @@ def test_engine_matching_and_deduplication(tmp_path: Path):
     assert srv2.restart_type == RestartType.OS_REBOOT
     assert any(r.rule_id == "stale_installer" for r in srv2.findings)
     assert any(r.rule_id == "windows_kb" and "KB5046615" in r.detected_kbs for r in srv2.findings)
+    kb_action = next(a for a in srv2.actions if a.rule_id == "windows_kb")
+    ref_urls = [ref["url"] for ref in kb_action.references]
+    assert any("catalog.update.microsoft.com/Search.aspx?q=KB5046615" in u for u in ref_urls)
+    assert any("nvd.nist.gov/vuln/detail/CVE-2024-43451" in u for u in ref_urls)
 
     # SRV-03: Unknown -> fallback manual review
     srv3 = next(s for s in summaries if s.hostname == "SRV-03")

@@ -677,7 +677,8 @@
             <div class="muted" id="resultSubtitle"></div>
           </div>
           <div class="btn-row">
-            <a id="downloadExcelBtn" class="btn btn-success" href="#">Stáhnout výstupní Excel (.xlsx)</a>
+            <a id="downloadCustomerBtn" class="btn btn-success" href="#" title="3 listy: Report, Remediation Summary, Product Breakdown">Výstup pro zákazníka (.xlsx)</a>
+            <a id="downloadExcelBtn" class="btn btn-ghost" href="#" title="Interní přehled v češtině (Přehled serverů, Akce, Nálezy)">Interní Excel (.xlsx)</a>
             <a id="downloadZipBtn" class="btn btn-primary" href="#">Stáhnout skripty (.zip)</a>
             <button class="btn btn-ghost" onclick="resetWorkflow()">Nový soubor</button>
           </div>
@@ -1221,6 +1222,7 @@
           showToast(data.offline_mode ? 'Skripty přepnuty do Offline / DMZ režimu' : 'Skripty přepnuty do Online režimu');
         }
 
+        document.getElementById('downloadCustomerBtn').href = `/api/export/customer/${currentJobId}`;
         document.getElementById('downloadExcelBtn').href = `/api/export/excel/${currentJobId}`;
         document.getElementById('downloadZipBtn').href = `/api/export/scripts/${currentJobId}`;
         const manualNote = data.stats.unmatched_findings > 0

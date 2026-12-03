@@ -984,5 +984,187 @@
         "url": "https://www.catalog.update.microsoft.com/"
       }
     ]
+  },
+  {
+    "id": "vscode",
+    "name": "Microsoft Visual Studio Code – aktualizace",
+    "category": "Aplikace",
+    "priority": 91,
+    "match_keywords": [
+      "visual\\s*studio\\s*code",
+      "\\bvs\\s*code\\b"
+    ],
+    "path_keywords": [
+      "microsoft\\s*vs\\s*code",
+      "code\\.exe"
+    ],
+    "restart_type": "APP_RESTART",
+    "restart_detail": "Zavřít běžící Code.exe. Restart Windows serveru není nutný.",
+    "steps": [
+      "Ukonči běžící procesy Code.exe (případně v uživatelských profilech: {file_path_or_default}).",
+      "Nainstaluj nejnovější Visual Studio Code (System nebo User installer) tiše (/VERYSILENT /NORESTART)."
+    ],
+    "description": "Aktualizuj Visual Studio Code na nejnovější verzi (nebo odinstaluj nepoužívané uživatelské instalace).",
+    "script_template": "# Aktualizace Microsoft Visual Studio Code (64-bit System Installer)\n[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12\n$WorkDir = 'C:\\Temp\\Mitigace'\nNew-Item -ItemType Directory -Path $WorkDir -Force | Out-Null\n$Installer = Join-Path $WorkDir 'VSCodeSetup-x64.exe'\n$Url = 'https://code.visualstudio.com/sha/download?build=stable&os=win32-x64'\nInvoke-WebRequest -Uri $Url -OutFile $Installer -UseBasicParsing\nGet-Process Code -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue\n$Proc = Start-Process -FilePath $Installer -ArgumentList '/VERYSILENT /NORESTART /MERGETASKS=!runcode' -Wait -PassThru\nif ($Proc.ExitCode -ne 0) { throw \"Instalace VS Code selhala s kódem $($Proc.ExitCode)\" }\nWrite-Host '[OK] Visual Studio Code aktualizován.'\nRemove-Item $Installer -Force -ErrorAction SilentlyContinue",
+    "oneliner": "[Net.ServicePointManager]::SecurityProtocol='Tls12'; $f=\"$env:TEMP\\vscode.exe\"; iwr 'https://code.visualstudio.com/sha/download?build=stable&os=win32-x64' -OutFile $f -UseBasicParsing; gps Code -ea 0|spps -Force; Start-Process $f '/VERYSILENT /NORESTART /MERGETASKS=!runcode' -Wait; rm $f -Force",
+    "references": [
+      {
+        "label": "Visual Studio Code Official Download",
+        "url": "https://code.visualstudio.com/download"
+      },
+      {
+        "label": "Microsoft Learn – Update Visual Studio",
+        "url": "https://learn.microsoft.com/en-us/visualstudio/install/update-visual-studio"
+      }
+    ]
+  },
+  {
+    "id": "visual_studio",
+    "name": "Microsoft Visual Studio – aktualizace",
+    "category": "Aplikace",
+    "priority": 89,
+    "match_keywords": [
+      "microsoft\\s*visual\\s*studio(?!\\s*code)"
+    ],
+    "path_keywords": [
+      "\\\\microsoft\\s*visual\\s*studio\\\\",
+      "devenv\\.exe"
+    ],
+    "restart_type": "APP_RESTART",
+    "restart_detail": "Zavřít běžící Visual Studio (devenv.exe). Restart OS obvykle není nutný.",
+    "steps": [
+      "Zavři běžící instance Visual Studio (devenv.exe).",
+      "Spusť aktualizaci přes Visual Studio Installer (vs_installer.exe update --quiet --norestart).",
+      "Ověř verzi v {file_path_or_default}."
+    ],
+    "description": "Aktualizuj Microsoft Visual Studio přes Visual Studio Installer na nejnovější opravenou verzi.",
+    "script_template": "# Aktualizace Microsoft Visual Studio přes Visual Studio Installer\n$VsInstaller = 'C:\\Program Files (x86)\\Microsoft Visual Studio\\Installer\\vs_installer.exe'\nGet-Process devenv -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue\nif (Test-Path $VsInstaller) {\n    Write-Host '[INFO] Spouštím tichou aktualizaci Visual Studio...'\n    $Proc = Start-Process -FilePath $VsInstaller -ArgumentList 'updateall --quiet --norestart' -Wait -PassThru\n    Write-Host \"[OK] Visual Studio Installer dokončen s kódem $($Proc.ExitCode).\"\n} else {\n    Write-Warning '[ACTION] Visual Studio Installer nebyl nalezen – aktualizuj ručně nebo odinstaluj nepotřebné Visual Studio ze serveru.'\n}",
+    "oneliner": "gps devenv -ea 0|spps -Force; Start-Process 'C:\\Program Files (x86)\\Microsoft Visual Studio\\Installer\\vs_installer.exe' 'updateall --quiet --norestart' -Wait",
+    "references": [
+      {
+        "label": "Microsoft Learn – Update Visual Studio",
+        "url": "https://learn.microsoft.com/en-us/visualstudio/install/update-visual-studio"
+      }
+    ]
+  },
+  {
+    "id": "ssms",
+    "name": "SQL Server Management Studio (SSMS) – aktualizace",
+    "category": "Aplikace",
+    "priority": 89,
+    "match_keywords": [
+      "sql\\s*server\\s*management\\s*studio",
+      "\\bssms\\b"
+    ],
+    "path_keywords": [
+      "sql\\s*server\\s*management\\s*studio",
+      "ssms\\.exe"
+    ],
+    "restart_type": "APP_RESTART",
+    "restart_detail": "Zavřít běžící SSMS.exe (při aktualizaci sdílených prerequisit možný reboot v servisním okně).",
+    "steps": [
+      "Ukonči běžící SSMS.exe.",
+      "Stáhni a nainstaluj nejnovější verzi SQL Server Management Studio z Microsoft Learn.",
+      "Ověř verzi v {file_path_or_default}."
+    ],
+    "description": "Zavři SSMS a aktualizuj SQL Server Management Studio na nejnovější verzi.",
+    "script_template": "# Aktualizace SQL Server Management Studio (SSMS)\nGet-Process Ssms -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue\nWrite-Host '[ACTION] Stáhni nejnovější SSMS instalátor z https://learn.microsoft.com/en-us/ssms/install/install a spusť:'\nWrite-Host 'vs_SSMS.exe --quiet --norestart'",
+    "oneliner": "",
+    "references": [
+      {
+        "label": "Microsoft Learn – Install / Update SSMS",
+        "url": "https://learn.microsoft.com/en-us/ssms/install/install"
+      }
+    ]
+  },
+  {
+    "id": "sql_driver",
+    "name": "Microsoft SQL Server ODBC / OLE DB Driver – aktualizace",
+    "category": "Runtime",
+    "priority": 89,
+    "match_keywords": [
+      "sql\\s*server\\s*(odbc|ole\\s*db)\\s*driver",
+      "msodbcsql",
+      "msoledbsql"
+    ],
+    "path_keywords": [
+      "msodbcsql.*\\.dll",
+      "msoledbsql.*\\.dll"
+    ],
+    "restart_type": "OS_REBOOT_POSSIBLE",
+    "restart_detail": "Potvrď s vlastníkem aplikace; při přepisu zamčených DLL (System32) je možný restart OS.",
+    "steps": [
+      "Ověř s vlastníkem aplikace, které služby používají SQL ODBC / OLE DB driver ({file_path_or_default}).",
+      "V servisním okně nainstaluj nejnovější oficiální Microsoft ODBC / OLE DB Driver for SQL Server.",
+      "Pokud instalátor vrátí kód 3010, naplánuj restart serveru."
+    ],
+    "description": "Aktualizuj Microsoft SQL Server ODBC / OLE DB Driver v servisním okně po potvrzení vlastníkem.",
+    "script_template": "# Kontrola verzí SQL Server ODBC / OLE DB driverů\nGet-Item 'C:\\Windows\\System32\\msodbcsql*.dll', 'C:\\Windows\\System32\\msoledbsql*.dll' -ErrorAction SilentlyContinue |\n    Select-Object FullName, @{N='Version';E={$_.VersionInfo.FileVersion}} | Format-Table -AutoSize\nWrite-Host '[ACTION] Stáhni nejnovější ODBC / OLE DB Driver z Microsoft Learn a nainstaluj v servisním okně (/qn /norestart).'",
+    "oneliner": "",
+    "references": [
+      {
+        "label": "Microsoft Learn – ODBC Driver for SQL Server",
+        "url": "https://learn.microsoft.com/en-us/sql/connect/odbc/microsoft-odbc-driver-for-sql-server"
+      },
+      {
+        "label": "Microsoft Learn – OLE DB Driver for SQL Server",
+        "url": "https://learn.microsoft.com/sql/connect/oledb/oledb-driver-for-sql-server"
+      }
+    ]
+  },
+  {
+    "id": "wireshark",
+    "name": "Wireshark – aktualizace",
+    "category": "Aplikace",
+    "priority": 88,
+    "match_keywords": [
+      "\\bwireshark\\b"
+    ],
+    "path_keywords": [
+      "\\\\wireshark\\\\",
+      "wireshark\\.exe"
+    ],
+    "restart_type": "APP_RESTART",
+    "restart_detail": "Zavřít běžící Wireshark.exe. Restart Windows serveru není nutný.",
+    "steps": [
+      "Ukonči běžící Wireshark.exe (nebo odinstaluj, pokud není na serveru nutný).",
+      "Stáhni a nainstaluj nejnovější 64-bit verzi z wireshark.org (/S)."
+    ],
+    "description": "Ukonči Wireshark a aktualizuj na nejnovější stabilní 64-bit verzi z wireshark.org.",
+    "script_template": "# Aktualizace Wireshark (64-bit)\n[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12\n$WorkDir = 'C:\\Temp\\Mitigace'\nNew-Item -ItemType Directory -Path $WorkDir -Force | Out-Null\n$Page = Invoke-WebRequest -Uri 'https://www.wireshark.org/download.html' -UseBasicParsing\n$Match = [regex]::Match($Page.Content, 'https://[^\"\\s]+Wireshark-[\\d\\.]+-x64\\.exe')\nif (-not $Match.Success) { throw 'Nepodařilo se najít x64 instalátor Wireshark.' }\n$Installer = Join-Path $WorkDir 'Wireshark-x64.exe'\nInvoke-WebRequest -Uri $Match.Value -OutFile $Installer -UseBasicParsing\nGet-Process Wireshark -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue\nStart-Process -FilePath $Installer -ArgumentList '/S' -Wait\nWrite-Host '[OK] Wireshark aktualizován.'\nRemove-Item $Installer -Force -ErrorAction SilentlyContinue",
+    "oneliner": "[Net.ServicePointManager]::SecurityProtocol='Tls12'; $u=[regex]::Match((iwr 'https://www.wireshark.org/download.html' -UseBasicParsing).Content,'https://[^\"\\s]+Wireshark-[\\d\\.]+-x64\\.exe').Value; $f=\"$env:TEMP\\wireshark.exe\"; iwr $u -OutFile $f -UseBasicParsing; gps Wireshark -ea 0|spps -Force; Start-Process $f '/S' -Wait; rm $f -Force",
+    "references": [
+      {
+        "label": "Wireshark Official Download",
+        "url": "https://www.wireshark.org/download.html"
+      }
+    ]
+  },
+  {
+    "id": "citrix_workspace",
+    "name": "Citrix Workspace App – aktualizace",
+    "category": "Aplikace",
+    "priority": 88,
+    "match_keywords": [
+      "citrix\\s*workspace"
+    ],
+    "path_keywords": [
+      "\\\\citrix\\\\citrix\\s*workspace"
+    ],
+    "restart_type": "NONE",
+    "restart_detail": "Restart OS ani restart serverových služeb obvykle není nutný.",
+    "steps": [
+      "Stáhni nejnovější Citrix Workspace App (LTSR nebo Current Release) z citrix.com.",
+      "Spusť tichou aktualizaci (CitrixWorkspaceApp.exe /silent /noreboot)."
+    ],
+    "description": "Aktualizuj Citrix Workspace App na nejnovější LTSR / Current Release verzi (/silent /noreboot).",
+    "script_template": "# Aktualizace Citrix Workspace App\nWrite-Host '[ACTION] Stáhni nejnovější CitrixWorkspaceApp.exe z https://www.citrix.com/downloads/workspace-app/ a spusť:'\nWrite-Host 'CitrixWorkspaceApp.exe /silent /noreboot'",
+    "oneliner": "",
+    "references": [
+      {
+        "label": "Citrix Workspace App Official Download",
+        "url": "https://www.citrix.com/downloads/workspace-app/"
+      }
+    ]
   }
 ]

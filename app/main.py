@@ -14,6 +14,7 @@ from fastapi.responses import HTMLResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from app.customer_export import export_customer_excel
 from app.engine import RemediationEngine
 from app.excel_io import (
     export_excel,
@@ -316,6 +317,22 @@ async def api_export_excel(job_id: str) -> Response:
         job["results"], job["summaries"], progress=job.get("progress") or {}
     )
     out_name = f"mitigace_{_safe_filename_stem(job['filename'])}.xlsx"
+    return Response(
+        content=xlsx_bytes,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{out_name}"'},
+    )
+
+
+@app.get("/api/export/customer/{job_id}")
+async def api_export_customer_excel(job_id: str) -> Response:
+    job = JOBS.get(job_id)
+    if not job or not job.get("results"):
+        raise HTTPException(status_code=404, detail="Výsledky analýzy nenalezeny.")
+    xlsx_bytes = export_customer_excel(
+        job["results"], job["summaries"], progress=job.get("progress") or {}
+    )
+    out_name = f"customer_report_{_safe_filename_stem(job['filename'])}.xlsx"
     return Response(
         content=xlsx_bytes,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

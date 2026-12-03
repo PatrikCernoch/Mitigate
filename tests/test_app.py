@@ -246,3 +246,154 @@ def test_offline_dmz_mode_and_progress_export():
     assert ws_srv.cell(row=2, column=3).value == "Patchováno v servisním okně"
 
 
+def test_customer_excel_export_exact_format():
+    client = TestClient(app)
+
+    # Build a Nessus-style input workbook covering all key customer buckets
+    wb_in = openpyxl.Workbook()
+    ws_in = wb_in.active
+    ws_in.title = "Findings"
+    ws_in.append([
+        "Plugin ID", "Severity", "Status", "Hostname", "Plugin name",
+        "Description", "Solution", "Plugin Output", "Operating system", "Company",
+    ])
+    ws_in.append([
+        328773, "Critical", "NEW", "fkutv-nt1", "Mozilla Firefox < 153.0",
+        "Firefox memory safety bugs (CVE-2026-16412).", "Upgrade to Firefox 153.0.",
+        r"Path : C:\Program Files\Mozilla Firefox", "Windows Server 2019", "Fjordkraft AS",
+    ])
+    ws_in.append([
+        270707, "Critical", "NEW", "fknt28", "Microsoft ASP.NET Core Security Feature Bypass",
+        "ASP.NET Core bypass.", "Update .NET Core.",
+        r"Path : C:\Program Files\dotnet\shared\Microsoft.AspNetCore.App\8.0.14", "Windows Server 2019", "Fjordkraft AS",
+    ])
+    ws_in.append([
+        124198, "Critical", "NEW", "fknt10", "Oracle Java SE 1.8.0_211 Multiple Vulnerabilities",
+        "Java CPU.", "Upgrade Java.",
+        "Path : C:\\oracle\\product\\19.0.0\\client_1\\jdk\\", "Windows Server 2019", "Fjordkraft AS",
+    ])
+    ws_in.append([
+        349718, "Medium", "NEW", "noc70dr0001", "Citrix Workspace App for Windows Multiple Vulnerabilities",
+        "Citrix bug (CVE-2026-78546).", "Upgrade Citrix Workspace.",
+        r"Path : C:\Program Files (x86)\Citrix\ICA Client", "Windows Server 2022", "Fjordkraft AS",
+    ])
+    ws_in.append([
+        200001, "High", "NEW", "fkdb01", "Microsoft SQL Server 2019 Security Update Missing",
+        "SQL Server vulnerability.", "Apply SQL Server CU.",
+        r"Path : C:\Program Files\Microsoft SQL Server\MSSQL15", "Windows Server 2019", "Fjordkraft AS",
+    ])
+    ws_in.append([
+        999999, "Medium", "NEW", "fkdev01", "Unknown Custom Internal Utility < 2.0",
+        "Custom app issue.", "Contact vendor.",
+        "", "Windows Server 2019", "Fjordkraft AS",
+    ])
+
+    buf_in = io.BytesIO()
+    wb_in.save(buf_in)
+
+    inspect_res = client.post(
+        "/api/inspect",
+        files={
+            "file": (
+                "fjordkraft_nessus.xlsx",
+                buf_in.getvalue(),
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            )
+        },
+    )
+    assert inspect_res.status_code == 200
+    info = inspect_res.json()
+    job_id = info["job_id"]
+
+    analyze_res = client.post(
+        "/api/analyze",
+        json={
+            "job_id": job_id,
+            "sheet_name": info["selected_sheet"],
+            "hostname": "Hostname",
+            "problem": "Plugin name",
+            "file_path": "Plugin Output",
+            "severity": "Severity",
+            "extra_notes": "Description",
+        },
+    )
+    assert analyze_res.status_code == 200
+
+    # Save progress on one host to verify Mitigation status / notes flow into Report
+    client.post(
+        f"/api/progress/{job_id}",
+        json={"progress": {"FKUTV-NT1": {"status": "Hotovo", "note": "Firefox updated"}}},
+    )
+
+    cust_res = client.get(f"/api/export/customer/{job_id}")
+    assert cust_res.status_code == 200
+    wb = openpyxl.load_workbook(io.BytesIO(cust_res.content))
+
+    # 1. Exact 3 sheet names
+    assert wb.sheetnames == ["Report", "Remediation Summary", "Product Breakdown"]
+
+    # 2. Exact 17 headers on Report
+    ws_rep = wb["Report"]
+    assert [c.value for c in ws_rep[1]] == [
+        "Bucket", "Plugin ID", "Severity", "Status", "Hostname", "Plugin name",
+        "Mitigation action description", "Mitigation status", "Mitigation notes",
+        "OS reboot", "Application/Service restart", "Description", "Solution",
+        "Plugin Output", "Operating system", "Company", "Installer link",
+    ]
+    assert ws_rep.max_row == 7  # header + 6 findings
+    # Check Firefox row has progress status + notes + installer link
+    ff_row = next(
+        [ws_rep.cell(r, c).value for c in range(1, 18)]
+        for r in range(2, ws_rep.max_row + 1)
+        if ws_rep.cell(r, 2).value == 328773
+    )
+    assert ff_row[0] == "Wave 1 - Lightweight application"
+    assert ff_row[6] == "UPDATE"
+    assert ff_row[7] == "Hotovo"
+    assert ff_row[8] == "Firefox updated"
+    assert ff_row[9] == "NO"
+    assert ff_row[10] == "YES"
+    assert ff_row[15] == "Fjordkraft AS"
+    assert ff_row[16] and ff_row[16].startswith("https://")
+
+    # 3. Exact Remediation Summary layout (overview + 7 fixed buckets + 18 detail headers)
+    ws_sum = wb["Remediation Summary"]
+    assert ws_sum.cell(1, 1).value == "Remediation bucket overview"
+    assert [ws_sum.cell(2, c).value for c in range(1, 6)] == [
+        "Bucket", "Recommended Wave", "Findings", "Unique Plugins", "Affected Hosts",
+    ]
+    assert [ws_sum.cell(r, 1).value for r in range(3, 10)] == [
+        "Wave 1 - No restart",
+        "Wave 1 - Lightweight application",
+        "Wave 2 - Config / deferred restart",
+        "Maintenance - OS reboot required",
+        "Maintenance - App/service restart required",
+        "Discovery first - owner confirmation",
+        "Manual review",
+    ]
+    assert ws_sum.cell(12, 1).value == "Plugin remediation detail"
+    assert [ws_sum.cell(13, c).value for c in range(1, 19)] == [
+        "Bucket", "Recommended Wave", "Plugin ID", "Plugin Name", "CVE IDs",
+        "Highest Severity", "Findings", "Affected Hosts", "Sample Hosts",
+        "OS Reboot", "Application/Service restart", "Category", "Action Type",
+        "Remediation Pattern", "Approved Script", "Playbook",
+        "Mitigation action description", "Reason",
+    ]
+
+    # 4. Exact Product Breakdown layout & path owner inference
+    ws_pb = wb["Product Breakdown"]
+    assert ws_pb.cell(1, 1).value == "Product Breakdown"
+    assert "Counts are unique servers per Plugin ID" in ws_pb.cell(2, 1).value
+    assert [ws_pb.cell(4, c).value for c in range(1, 11)] == [
+        "Plugin Rank", "Plugin ID", "Severity", "Plugin Name",
+        "Detected Product / Owner", "Affected Server Count",
+        "Component Instance Count", "Example Component Paths",
+        "Customer", "Detection Basis",
+    ]
+    owners = {ws_pb.cell(r, 5).value for r in range(5, ws_pb.max_row + 1)}
+    assert "oracle" in owners
+    assert "dotnet" in owners
+    assert "Not detected from Plugin Output" in owners
+
+
+

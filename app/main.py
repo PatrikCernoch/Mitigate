@@ -52,6 +52,7 @@ class AnalyzeRequest(BaseModel):
     extra_notes: Optional[str] = None
     offline_mode: bool = False
     offline_share: Optional[str] = None
+    auto_learn: bool = True
 
 
 class ProgressUpdateRequest(BaseModel):
@@ -168,6 +169,9 @@ async def api_analyze(payload: AnalyzeRequest) -> Dict[str, Any]:
         else None
     )
     results, summaries = engine.analyze_all(rows, offline_share=offline_share)
+    learned_rules: List[Dict[str, Any]] = []
+    if payload.auto_learn:
+        learned_rules = engine.learn_from_results(results)
     downloader_script = None
     offline_packages: List[Dict[str, str]] = []
     if offline_share:
@@ -290,6 +294,7 @@ async def api_analyze(payload: AnalyzeRequest) -> Dict[str, Any]:
         "filename": job["filename"],
         "stats": stats,
         "cleanup_stats": cleanup_stats,
+        "learned_rules": learned_rules,
         "offline_mode": bool(offline_share),
         "offline_share": offline_share or "",
         "offline_packages": offline_packages,
@@ -428,6 +433,17 @@ async def api_add_rule(payload: CustomRuleRequest) -> Dict[str, Any]:
         )
     saved = engine.add_custom_rule(payload.model_dump())
     return {"status": "ok", "rule": saved, "total_rules": len(engine.rules)}
+
+
+@app.delete("/api/rules/{rule_id}")
+async def api_delete_rule(rule_id: str) -> Dict[str, Any]:
+    deleted = engine.delete_custom_rule(rule_id)
+    if not deleted:
+        raise HTTPException(
+            status_code=404,
+            detail="Vlastní pravidlo nenalezeno (vestavěná pravidla nelze smazat).",
+        )
+    return {"status": "ok", "deleted_id": rule_id, "total_rules": len(engine.rules)}
 
 
 @app.get("/api/sample")

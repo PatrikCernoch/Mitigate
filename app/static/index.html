@@ -828,6 +828,7 @@
         </div>
 
         <div id="cleanupBar" class="egg-banner hidden" style="margin-bottom:14px;"></div>
+        <div id="learnedBar" class="egg-banner hidden" style="margin-bottom:14px; border-color: rgba(56, 189, 248, 0.45); background: rgba(56, 189, 248, 0.1); color: #e0f2fe;"></div>
 
         <!-- Offline / DMZ mode bar -->
         <div id="offlinePanel" class="offline-panel">
@@ -1921,6 +1922,7 @@
         updateResultSubtitle();
 
         renderCleanupBar(data.cleanup_stats);
+        renderLearnedBar(data.learned_rules);
         renderOfflinePanel(data);
         renderVulnFilter();
         renderWaves();
@@ -1954,6 +1956,20 @@
       }
       if (!notes.length) { el.classList.add('hidden'); return; }
       el.innerHTML = `✨ <strong>${esc(t('cleanupTitle'))}</strong> ${notes.join(' • ')}`;
+      el.classList.remove('hidden');
+    }
+
+    function renderLearnedBar(learned) {
+      const el = document.getElementById('learnedBar');
+      if (!el) return;
+      if (!learned || !learned.length) { el.classList.add('hidden'); return; }
+      const preview = learned.slice(0, 4).map(r => esc(r.name)).join(', ') +
+        (learned.length > 4 ? ` (+${learned.length - 4})` : '');
+      const msg = currentLang === 'en'
+        ? `🧠 <strong>Auto-saved ${learned.length} new local rule(s)</strong> to <code>app/custom_rules.json</code>: ${preview}`
+        : `🧠 <strong>Automaticky uloženo ${learned.length} nových lokálních pravidel</strong> do <code>app/custom_rules.json</code>: ${preview}`;
+      const btnText = currentLang === 'en' ? 'Open Rules' : 'Otevřít Pravidla';
+      el.innerHTML = `<div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;"><span>${msg}</span><button type="button" class="btn btn-secondary btn-sm" onclick="switchTab('rules')">${btnText}</button></div>`;
       el.classList.remove('hidden');
     }
 
@@ -2285,22 +2301,37 @@
       const res = await fetch('/api/rules');
       const data = await res.json();
       document.getElementById('rulesCount').textContent = data.count;
+      const isEn = currentLang === 'en';
       document.getElementById('rulesTableWrap').innerHTML = `
         <table>
-          <thead><tr><th>Název</th><th>Kategorie</th><th>Restart</th><th>Klíčová slova</th><th>Zdroj</th></tr></thead>
+          <thead><tr><th>${isEn ? 'Name' : 'Název'}</th><th>${isEn ? 'Category' : 'Kategorie'}</th><th>Restart</th><th>${isEn ? 'Keywords' : 'Klíčová slova'}</th><th>${isEn ? 'Source' : 'Zdroj'}</th><th></th></tr></thead>
           <tbody>
-            ${data.rules.map(r => `
+            ${data.rules.map(r => {
+              const srcLabel = r._source === 'custom'
+                ? (r.auto_learned ? (isEn ? 'Auto-learned' : 'Auto-uloženo') : (isEn ? 'Custom' : 'Vlastní'))
+                : (isEn ? 'Built-in' : 'Vestavěné');
+              const idAttr = esc(r.id).replace(/'/g, "\\'");
+              return `
               <tr>
                 <td><strong>${esc(r.name)}</strong><div class="muted" style="font-family:monospace; font-size:11px;">${esc(r.id)}</div></td>
                 <td>${esc(r.category)}</td>
                 <td><span class="badge badge-${esc(r.restart_type)}">${esc(r.restart_type)}</span></td>
                 <td style="font-family:monospace; font-size:12px;">${esc((r.match_keywords || []).join(', '))}</td>
-                <td><span class="badge badge-neutral">${r._source === 'custom' ? 'Vlastní' : 'Vestavěné'}</span></td>
-              </tr>
-            `).join('')}
+                <td><span class="badge ${r.auto_learned ? 'badge-APP_RESTART' : 'badge-neutral'}">${srcLabel}</span></td>
+                <td>${r._source === 'custom' ? `<button type="button" class="btn btn-ghost btn-sm" onclick="deleteCustomRule('${idAttr}')" style="color:#f87171;">${isEn ? 'Delete' : 'Smazat'}</button>` : ''}</td>
+              </tr>`;
+            }).join('')}
           </tbody>
         </table>
       `;
+    }
+
+    async function deleteCustomRule(ruleId) {
+      const res = await fetch(`/api/rules/${encodeURIComponent(ruleId)}`, { method: 'DELETE' });
+      if (res.ok) {
+        showToast(currentLang === 'en' ? `Rule ${ruleId} deleted` : `Pravidlo ${ruleId} smazáno`);
+        loadRules();
+      }
     }
 
     async function saveCustomRule() {

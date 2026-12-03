@@ -246,7 +246,11 @@ def test_offline_dmz_mode_and_progress_export():
     assert ws_srv.cell(row=2, column=3).value == "Patchováno v servisním okně"
 
 
-def test_customer_excel_export_exact_format():
+def test_customer_excel_export_exact_format(tmp_path: Path, monkeypatch):
+    from app import main as main_mod
+
+    monkeypatch.setattr(main_mod.engine, "custom_path", tmp_path / "custom_rules.json")
+    main_mod.engine.reload_rules()
     client = TestClient(app)
 
     # Build a Nessus-style input workbook covering all key customer buckets
@@ -385,6 +389,34 @@ def test_customer_excel_export_exact_format():
     assert "OS_REBOOT_WAVE" in ui_res.text
     assert "MANUAL_WAVE" in ui_res.text
     assert "toggleRuleFilter" in ui_res.text
+
+    # Verify auto-learning saved the unknown vulnerability into local custom_rules.json
+    learned = analyze_res.json().get("learned_rules") or []
+    assert len(learned) == 1
+    assert learned[0]["id"] == "auto_unknown_custom_internal_utility"
+    assert (tmp_path / "custom_rules.json").exists()
+
+    # Re-analyzing the same file now matches all 6 findings automatically (no duplicates)
+    reanalyze_res = client.post(
+        "/api/analyze",
+        json={
+            "job_id": job_id,
+            "sheet_name": info["selected_sheet"],
+            "hostname": "Hostname",
+            "problem": "Plugin name",
+            "file_path": "Plugin Output",
+            "severity": "Severity",
+            "extra_notes": "Description",
+        },
+    )
+    assert reanalyze_res.status_code == 200
+    assert reanalyze_res.json()["stats"]["matched_findings"] == 6
+    assert reanalyze_res.json()["learned_rules"] == []
+
+    # Delete auto-learned rule via API
+    del_res = client.delete(f"/api/rules/{learned[0]['id']}")
+    assert del_res.status_code == 200
+    main_mod.engine.reload_rules()
 
     # 3. Exact Remediation Summary layout (overview + 7 fixed buckets + 18 detail headers)
     ws_sum = wb["Remediation Summary"]

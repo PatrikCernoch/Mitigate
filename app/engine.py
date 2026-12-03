@@ -126,6 +126,139 @@ class RemediationEngine:
         self.reload_rules()
         return clean_rule
 
+    def delete_custom_rule(self, rule_id: str) -> bool:
+        if not self.custom_path.exists():
+            return False
+        with self.custom_path.open("r", encoding="utf-8") as fh:
+            custom_rules = json.load(fh)
+        new_rules = [r for r in custom_rules if r.get("id") != rule_id]
+        if len(new_rules) == len(custom_rules):
+            return False
+        with self.custom_path.open("w", encoding="utf-8") as fh:
+            json.dump(new_rules, fh, ensure_ascii=False, indent=2)
+        self.reload_rules()
+        return True
+
+    @staticmethod
+    def _clean_problem_for_rule(problem: str) -> str:
+        """Strip version comparisons, CVEs, and generic suffixes to form a stable rule name/keyword."""
+        text = (problem or "").strip()
+        # Cut at version comparison operators like "< 153.0", "<= 2.1", "prior to ..."
+        text = re.split(r"\s*(?:<=?|>=?|\bprior\s+to\b|\bmultiple\s+vulnerabilities\b)", text, maxsplit=1, flags=re.IGNORECASE)[0]
+        # Remove parenthesized CVEs, dates, or advisory IDs at the end
+        text = re.sub(r"\s*\([^)]*(?:CVE-\d{4}|20\d{2}|CTX\d+|CPU|Windows)[^)]*\)", "", text, flags=re.IGNORECASE)
+        # Remove trailing standalone version numbers (e.g. "1.2.3.4", "2.x")
+        text = re.sub(r"\s+\d+(?:\.\d+|(?:\.x))+[\w\-]*\s*$", "", text, flags=re.IGNORECASE)
+        text = re.sub(r"\s+", " ", text).strip(" -–—:;,")
+        if len(text) < 4:
+            text = (problem or "").strip()[:70]
+        return text[:90]
+
+    @staticmethod
+    def _raw_lookup_ci(raw_data: Dict[str, str], keys: List[str]) -> str:
+        if not raw_data:
+            return ""
+        lowered = {k.strip().lower(): str(v).strip() for k, v in raw_data.items() if k and v is not None}
+        for key in keys:
+            val = lowered.get(key.lower(), "")
+            if val:
+                return val
+        return ""
+
+    def learn_from_results(self, results: List[RemediationResult]) -> List[Dict[str, Any]]:
+        """Auto-save unmatched vulnerabilities from an analyzed Excel into local custom_rules.json."""
+        unmatched = [r for r in results if not r.matched and (r.problem or "").strip() and r.problem != "(bez popisu)"]
+        if not unmatched:
+            return []
+
+        existing_ids = {r.get("id") for r in self.rules}
+        custom_rules: List[Dict[str, Any]] = []
+        if self.custom_path.exists():
+            try:
+                with self.custom_path.open("r", encoding="utf-8") as fh:
+                    custom_rules = json.load(fh)
+            except Exception:
+                custom_rules = []
+
+        learned: List[Dict[str, Any]] = []
+        seen_in_batch: set = set()
+
+        for res in unmatched:
+            base_name = self._clean_problem_for_rule(res.problem)
+            slug = re.sub(r"[^a-z0-9]+", "_", base_name.lower()).strip("_")[:42]
+            if not slug:
+                continue
+            rule_id = f"auto_{slug}"
+            if rule_id in existing_ids or rule_id in seen_in_batch:
+                continue
+            seen_in_batch.add(rule_id)
+
+            # Infer restart type from raw Excel columns if present
+            raw_os_reboot = self._raw_lookup_ci(res.raw_data, ["os reboot", "reboot"]).upper()
+            raw_app_restart = self._raw_lookup_ci(
+                res.raw_data, ["application/service restart", "app restart", "service restart"]
+            ).upper()
+            if raw_os_reboot == "YES":
+                restart_type = RestartType.OS_REBOOT.value
+                restart_detail = "Vyžaduje restart OS (převzato z Excel reportu)."
+            elif raw_os_reboot == "NO" and raw_app_restart == "YES":
+                restart_type = RestartType.APP_RESTART.value
+                restart_detail = "Vyžaduje restart dotčené aplikace/služby (převzato z Excel reportu)."
+            elif raw_os_reboot == "NO" and raw_app_restart == "NO":
+                restart_type = RestartType.NONE.value
+                restart_detail = "Bez nutnosti restartu OS i aplikace (převzato z Excel reportu)."
+            else:
+                restart_type = RestartType.OS_REBOOT_POSSIBLE.value
+                restart_detail = "Automaticky uložené pravidlo – ověř požadavek na restart dle výrobce."
+
+            raw_solution = self._raw_lookup_ci(res.raw_data, ["solution", "remediation", "řešení"])
+            raw_link = self._raw_lookup_ci(res.raw_data, ["installer link", "download link", "url"])
+            desc = raw_solution or f"Aktualizuj nebo ověř '{base_name}' dle doporučení výrobce."
+            steps = [desc]
+            if res.file_path:
+                steps.append(f"Zkontroluj umístění souboru: {res.file_path}")
+            steps.append("Po úpravě ověř verzi a případně doplň konkrétní instalační skript v záložce Pravidla.")
+
+            refs: List[Dict[str, str]] = []
+            if raw_link and raw_link.startswith(("http://", "https://")):
+                refs.append({"label": f"{base_name} – Installer / Advisory", "url": raw_link, "kind": "vendor"})
+
+            new_rule: Dict[str, Any] = {
+                "id": rule_id,
+                "name": f"{base_name} – automaticky uložené pravidlo",
+                "category": "Auto-learned",
+                "priority": 60,
+                "auto_learned": True,
+                "match_keywords": [re.escape(base_name)],
+                "path_keywords": [],
+                "restart_type": restart_type,
+                "restart_detail": restart_detail,
+                "description": desc,
+                "steps": steps,
+                "references": refs,
+                "script_template": (
+                    f"# Automaticky uložené pravidlo pro: {base_name}\n"
+                    "$Path = '{file_path}'\n"
+                    "if ($Path -and (Test-Path -LiteralPath $Path)) {\n"
+                    "    $Item = Get-Item -LiteralPath $Path\n"
+                    "    Write-Host \"[INFO] $($Item.FullName) | Verze: $($Item.VersionInfo.FileVersion)\"\n"
+                    "} else {\n"
+                    f"    Write-Host '[INFO] Ověř nainstalovanou verzi {base_name} v registru / Program Files.'\n"
+                    "}\n"
+                    f"Write-Warning '[ACTION] {desc[:140]}'"
+                ),
+            }
+            custom_rules.append(new_rule)
+            existing_ids.add(rule_id)
+            learned.append({"id": rule_id, "name": base_name, "restart_type": restart_type})
+
+        if learned:
+            with self.custom_path.open("w", encoding="utf-8") as fh:
+                json.dump(custom_rules, fh, ensure_ascii=False, indent=2)
+            self.reload_rules()
+
+        return learned
+
     def _match_rule(
         self, row: VulnerabilityRow
     ) -> Tuple[Optional[Dict[str, Any]], str]:

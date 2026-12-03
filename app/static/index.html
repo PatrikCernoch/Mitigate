@@ -1,0 +1,1241 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mitigace Vulnerabilit – Windows Server</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #162033;
+      --surface-hover: #25334a;
+      --border: #334155;
+      --text: #f1f5f9;
+      --text-soft: #cbd5e1;
+      --text-muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --green: #16a34a;
+      --green-hover: #15803d;
+      --red: #f87171;
+      --orange: #fb923c;
+      --blue: #38bdf8;
+      --emerald: #4ade80;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    header {
+      background: #0b1120;
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-icon {
+      width: 34px; height: 34px; border-radius: 8px;
+      background: linear-gradient(135deg, #2563eb, #0ea5e9);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 14px; color: #fff;
+    }
+    .brand h1 { margin: 0; font-size: 17px; font-weight: 700; }
+    .brand-sub { font-size: 12px; color: var(--text-muted); }
+    .nav-right { display: flex; align-items: center; gap: 8px; }
+    .pill-offline {
+      font-size: 11px; padding: 4px 10px; border-radius: 999px;
+      background: rgba(34, 197, 94, 0.12); color: #86efac;
+      border: 1px solid rgba(34, 197, 94, 0.3);
+    }
+    .nav-btn {
+      background: transparent; color: var(--text-muted);
+      border: 1px solid transparent; padding: 7px 14px; border-radius: 8px;
+      cursor: pointer; font-size: 13px; font-weight: 600;
+    }
+    .nav-btn:hover { color: var(--text); background: var(--surface); }
+    .nav-btn.active { background: var(--surface); color: #fff; border-color: var(--border); }
+
+    main { max-width: 1180px; margin: 24px auto; padding: 0 20px 64px; }
+    .hidden { display: none !important; }
+    .muted { color: var(--text-muted); font-size: 13px; }
+
+    /* Stepper */
+    .stepper {
+      display: flex; align-items: center; gap: 10px; margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    .step-item {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 13px; font-weight: 600; color: var(--text-muted);
+      padding: 6px 12px; border-radius: 999px;
+      background: transparent; border: 1px solid transparent;
+    }
+    .step-num {
+      width: 22px; height: 22px; border-radius: 50%;
+      background: var(--surface); color: var(--text-muted);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 700;
+    }
+    .step-item.active {
+      color: #fff; background: rgba(59, 130, 246, 0.14);
+      border-color: rgba(59, 130, 246, 0.4);
+    }
+    .step-item.active .step-num { background: var(--primary); color: #fff; }
+    .step-item.done { color: #86efac; }
+    .step-item.done .step-num { background: rgba(34, 197, 94, 0.2); color: #86efac; }
+    .step-sep { color: #475569; font-size: 12px; }
+
+    /* Card */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      margin-bottom: 18px;
+    }
+    .card h2 { margin: 0 0 6px; font-size: 18px; }
+
+    /* Buttons */
+    button, .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 9px 16px; border-radius: 8px; border: none;
+      font-size: 13px; font-weight: 600; cursor: pointer;
+      text-decoration: none; transition: background 0.15s, border-color 0.15s;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-success { background: var(--green); color: #fff; }
+    .btn-success:hover { background: var(--green-hover); }
+    .btn-secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    .btn-secondary:hover { background: var(--surface-hover); }
+    .btn-ghost { background: transparent; color: var(--text-muted); border: 1px solid var(--border); }
+    .btn-ghost:hover { color: var(--text); background: var(--surface-2); }
+    .btn-sm { padding: 6px 11px; font-size: 12px; }
+    .btn-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+
+    /* Dropzone */
+    .dropzone {
+      border: 2px dashed #475569; border-radius: var(--radius);
+      padding: 46px 20px; text-align: center; cursor: pointer;
+      background: rgba(15, 23, 42, 0.45); transition: all 0.15s;
+      margin-top: 14px;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--primary); background: rgba(59, 130, 246, 0.08);
+    }
+    .dropzone-title { font-size: 16px; font-weight: 700; margin-bottom: 6px; }
+
+    /* Form fields */
+    .grid-3 {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px; margin: 16px 0;
+    }
+    .field label {
+      display: block; font-size: 12px; color: var(--text-soft);
+      margin-bottom: 6px; font-weight: 600;
+    }
+    select, input[type="text"], textarea {
+      width: 100%; background: #0f172a; color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 9px 11px; font-size: 13px; font-family: inherit;
+    }
+    textarea { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+    details.optional-box {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px 14px; margin-bottom: 16px;
+    }
+    details.optional-box summary {
+      cursor: pointer; font-size: 13px; font-weight: 600; color: var(--text-muted);
+    }
+
+    /* Stats */
+    .stats-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px; margin-bottom: 18px;
+    }
+    .stat-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 14px 16px; cursor: pointer;
+      transition: border-color 0.15s, transform 0.1s;
+    }
+    .stat-card:hover { border-color: #64748b; }
+    .stat-card.active-filter { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+    .stat-label { font-size: 12px; color: var(--text-muted); font-weight: 600; }
+    .stat-val { font-size: 26px; font-weight: 800; margin-top: 4px; }
+    .stat-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+    /* Badges */
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 10px; border-radius: 999px;
+      font-size: 11px; font-weight: 700; white-space: nowrap;
+    }
+    .badge-OS_REBOOT { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.45); }
+    .badge-OS_REBOOT_POSSIBLE { background: rgba(249, 115, 22, 0.16); color: #fdba74; border: 1px solid rgba(249, 115, 22, 0.45); }
+    .badge-APP_RESTART { background: rgba(56, 189, 248, 0.15); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.4); }
+    .badge-NONE { background: rgba(34, 197, 94, 0.15); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.4); }
+    .badge-neutral { background: rgba(148, 163, 184, 0.12); color: #cbd5e1; border: 1px solid var(--border); }
+
+    /* Toolbar */
+    .toolbar {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 12px; margin-bottom: 16px;
+    }
+
+    /* Server Accordion Card */
+    .server-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); margin-bottom: 12px; overflow: hidden;
+    }
+    .server-head {
+      padding: 15px 18px; display: flex; justify-content: space-between;
+      align-items: center; flex-wrap: wrap; gap: 12px; cursor: pointer;
+    }
+    .server-head:hover { background: var(--surface-hover); }
+    .server-left { display: flex; flex-direction: column; gap: 5px; }
+    .server-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .server-host {
+      font-size: 16px; font-weight: 800;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .server-summary-line { font-size: 13px; color: var(--text-muted); }
+    .chevron { color: var(--text-muted); font-size: 12px; margin-left: 6px; }
+
+    .server-body {
+      border-top: 1px solid var(--border);
+      background: #0f172a;
+      padding: 16px 18px;
+    }
+    .inner-tabs {
+      display: flex; gap: 6px; border-bottom: 1px solid var(--border);
+      padding-bottom: 10px; margin-bottom: 14px; flex-wrap: wrap;
+    }
+    .inner-tab {
+      background: transparent; color: var(--text-muted); border: 1px solid transparent;
+      padding: 6px 12px; border-radius: 7px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .inner-tab:hover { color: var(--text); background: var(--surface); }
+    .inner-tab.active { background: var(--surface); color: #fff; border-color: var(--border); }
+
+    /* Clean Action Checklist inside server */
+    .action-item {
+      background: var(--surface); border: 1px solid var(--border);
+      border-left: 4px solid var(--border);
+      border-radius: 10px; padding: 14px 16px; margin-bottom: 12px;
+    }
+    .action-item.accent-OS_REBOOT { border-left-color: #ef4444; }
+    .action-item.accent-OS_REBOOT_POSSIBLE { border-left-color: #f97316; }
+    .action-item.accent-APP_RESTART { border-left-color: #38bdf8; }
+    .action-item.accent-NONE { border-left-color: #22c55e; }
+    .action-item:last-child { margin-bottom: 0; }
+    .action-head {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 8px; margin-bottom: 12px;
+    }
+    .action-title-wrap { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .action-num {
+      width: 24px; height: 24px; border-radius: 6px;
+      background: rgba(59, 130, 246, 0.18); color: #93c5fd;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 800;
+    }
+    .action-title { font-size: 15px; font-weight: 700; }
+    .action-steps {
+      list-style: none; margin: 0 0 12px 0; padding: 0;
+      display: flex; flex-direction: column; gap: 7px;
+      color: var(--text-soft); font-size: 13.5px;
+    }
+    .action-steps li {
+      display: flex; align-items: flex-start; gap: 9px; line-height: 1.5;
+    }
+    .step-dot {
+      flex-shrink: 0; margin-top: 2px;
+      width: 18px; height: 18px; border-radius: 50%;
+      background: rgba(148, 163, 184, 0.14); color: var(--text-muted);
+      font-size: 10px; font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+
+    /* Inline rich text highlights */
+    .hl-verb { color: #f8fafc; font-weight: 700; }
+    .hl-path {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px; color: #7dd3fc;
+      background: rgba(14, 165, 233, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      padding: 1px 6px; border-radius: 5px; word-break: break-all;
+    }
+    .hl-cmd {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px; color: #c4b5fd;
+      background: rgba(139, 92, 246, 0.14);
+      border: 1px solid rgba(167, 139, 250, 0.28);
+      padding: 1px 6px; border-radius: 5px;
+    }
+    .hl-kb {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px; font-weight: 700; color: #fde68a;
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      padding: 1px 6px; border-radius: 5px;
+    }
+    .hl-cve {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11.5px; font-weight: 700; color: #fda4af;
+      background: rgba(244, 63, 94, 0.15);
+      border: 1px solid rgba(251, 113, 133, 0.35);
+      padding: 1px 6px; border-radius: 5px;
+    }
+
+    /* Restart info strip inside action */
+    .restart-strip {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 8px;
+      padding: 8px 12px; border-radius: 7px; font-size: 12.5px;
+      border: 1px solid var(--border);
+    }
+    .restart-strip.rs-OS_REBOOT { background: rgba(239, 68, 68, 0.09); border-color: rgba(239, 68, 68, 0.3); color: #fecaca; }
+    .restart-strip.rs-OS_REBOOT_POSSIBLE { background: rgba(249, 115, 22, 0.09); border-color: rgba(249, 115, 22, 0.3); color: #fed7aa; }
+    .restart-strip.rs-APP_RESTART { background: rgba(56, 189, 248, 0.08); border-color: rgba(56, 189, 248, 0.25); color: #bae6fd; }
+    .restart-strip.rs-NONE { background: rgba(34, 197, 94, 0.08); border-color: rgba(34, 197, 94, 0.25); color: #bbf7d0; }
+
+    /* Script explanation box & PowerShell syntax highlighting */
+    .script-overview {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 14px 16px; margin-bottom: 12px;
+    }
+    .script-overview-title {
+      font-size: 13px; font-weight: 700; color: #f8fafc; margin-bottom: 8px;
+    }
+    .script-facts {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 8px; margin-bottom: 12px;
+    }
+    .script-fact {
+      background: #0f172a; border: 1px solid var(--border);
+      border-radius: 7px; padding: 8px 10px; font-size: 12px; color: var(--text-soft);
+    }
+    .script-fact strong { display: block; color: var(--text-muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.03em; margin-bottom: 2px; }
+    .script-flow {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px;
+    }
+    .flow-chip {
+      background: rgba(59, 130, 246, 0.14); border: 1px solid rgba(59, 130, 246, 0.32);
+      color: #bfdbfe; padding: 3px 9px; border-radius: 6px; font-weight: 600;
+    }
+    .flow-arrow { color: #64748b; }
+    .inline-script-box { margin-top: 10px; }
+    .oneliner-box {
+      margin-top: 10px;
+      background: #020617;
+      border: 1px solid #1e3a5f;
+      border-radius: 8px;
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .oneliner-tag {
+      flex-shrink: 0;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #38bdf8;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 3px 7px;
+      border-radius: 5px;
+    }
+    .oneliner-code {
+      flex: 1;
+      overflow-x: auto;
+      white-space: nowrap;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      color: #e2e8f0;
+      padding-bottom: 2px;
+    }
+
+    /* Code */
+    .code-block {
+      background: #020617; border: 1px solid #1e293b; border-radius: 8px;
+      padding: 14px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px; line-height: 1.55; white-space: pre-wrap; overflow-x: auto;
+      max-height: 440px; overflow-y: auto; color: #e2e8f0;
+    }
+    .ps-comment { color: #64748b; font-style: italic; }
+    .ps-banner { color: #38bdf8; font-weight: 700; }
+    .ps-string { color: #fcd34d; }
+    .ps-var { color: #67e8f9; }
+    .ps-kw { color: #c084fc; font-weight: 600; }
+    .ps-cmd { color: #60a5fa; }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td {
+      padding: 10px 12px; text-align: left;
+      border-bottom: 1px solid var(--border); vertical-align: top;
+    }
+    th { background: #0f172a; color: var(--text-muted); font-size: 12px; font-weight: 600; white-space: nowrap; }
+    tr:last-child td { border-bottom: none; }
+    .bullet-list { margin: 0; padding-left: 16px; color: var(--text-soft); }
+    .bullet-list li { margin-bottom: 3px; }
+
+    .alert-error {
+      background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fecaca; padding: 11px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 13px;
+    }
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; background: #16a34a; color: #fff;
+      padding: 10px 16px; border-radius: 8px; font-size: 13px; font-weight: 600;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.45); z-index: 99;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-icon">MV</div>
+      <div>
+        <h1>Mitigace Vulnerabilit</h1>
+        <div class="brand-sub">Windows Server • Excel → jasný postup, restarty a PowerShell skripty</div>
+      </div>
+    </div>
+    <div class="nav-right">
+      <span class="pill-offline">100 % lokální</span>
+      <button class="nav-btn active" id="tabAnalyzeBtn" onclick="switchTab('analyze')">Analýza</button>
+      <button class="nav-btn" id="tabRulesBtn" onclick="switchTab('rules')">Pravidla</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="globalAlert" class="alert-error hidden"></div>
+
+    <!-- TAB 1: ANALYZE -->
+    <section id="sectionAnalyze">
+      <div class="stepper">
+        <div class="step-item active" id="pillStep1"><span class="step-num">1</span> Nahrát Excel</div>
+        <span class="step-sep">→</span>
+        <div class="step-item" id="pillStep2"><span class="step-num">2</span> Kontrola sloupců</div>
+        <span class="step-sep">→</span>
+        <div class="step-item" id="pillStep3"><span class="step-num">3</span> Řešení a export</div>
+      </div>
+
+      <!-- STEP 1: Upload -->
+      <div class="card" id="stepUpload">
+        <h2>Nahraj Excel report ze skeneru</h2>
+        <p class="muted">Podporováno <code>.xlsx</code>, <code>.xlsm</code> a <code>.csv</code>. Vše se zpracovává jen u tebe v počítači.</p>
+
+        <div class="dropzone" id="dropzone">
+          <div class="dropzone-title">Přetáhni sem Excel soubor nebo klikni pro výběr</div>
+          <div class="muted">Hostname, problém a cesta k souboru se rozpoznají automaticky</div>
+          <input type="file" id="fileInput" accept=".xlsx,.xlsm,.csv" class="hidden" />
+        </div>
+
+        <div class="btn-row" style="margin-top: 16px;">
+          <button class="btn btn-secondary" onclick="loadSampleDirectly()">Vyzkoušet rovnou na vzorovém Excelu</button>
+          <a href="/api/sample" class="btn btn-ghost">Stáhnout vzorový .xlsx</a>
+        </div>
+      </div>
+
+      <!-- STEP 2: Mapping -->
+      <div class="card hidden" id="stepMapping">
+        <div class="toolbar" style="margin-bottom: 8px;">
+          <div>
+            <h2>Zkontroluj namapované sloupce</h2>
+            <div class="muted" id="fileMeta"></div>
+          </div>
+          <button class="btn btn-ghost btn-sm" onclick="resetWorkflow()">Vybrat jiný soubor</button>
+        </div>
+
+        <div class="grid-3">
+          <div class="field hidden" id="sheetField">
+            <label for="sheetSelect">List v Excelu</label>
+            <select id="sheetSelect" onchange="onSheetChange()"></select>
+          </div>
+          <div class="field">
+            <label for="mapHostname">Hostname / Server *</label>
+            <select id="mapHostname"></select>
+          </div>
+          <div class="field">
+            <label for="mapProblem">Problém / Vulnerabilita *</label>
+            <select id="mapProblem"></select>
+          </div>
+          <div class="field">
+            <label for="mapFilePath">Umístění souboru</label>
+            <select id="mapFilePath"></select>
+          </div>
+        </div>
+
+        <details class="optional-box">
+          <summary>Volitelné sloupce (Závažnost, CVE/KB, Poznámka)</summary>
+          <div class="grid-3" style="margin-bottom: 4px;">
+            <div class="field">
+              <label for="mapSeverity">Závažnost</label>
+              <select id="mapSeverity"></select>
+            </div>
+            <div class="field">
+              <label for="mapCve">CVE / KB</label>
+              <select id="mapCve"></select>
+            </div>
+            <div class="field">
+              <label for="mapExtra">Poznámka / Verze</label>
+              <select id="mapExtra"></select>
+            </div>
+          </div>
+        </details>
+
+        <div class="muted" style="margin-bottom: 6px; font-weight: 600;">Náhled dat (prvních 5 řádků):</div>
+        <div class="table-wrap" id="previewWrap"></div>
+
+        <div class="btn-row" style="margin-top: 18px;">
+          <button class="btn btn-primary" id="analyzeBtn" onclick="runAnalysis()">Vygenerovat řešení a skripty</button>
+        </div>
+      </div>
+
+      <!-- STEP 3: Results -->
+      <div class="hidden" id="stepResults">
+        <div class="toolbar">
+          <div>
+            <h2 style="margin:0; font-size:20px;">Plán mitigací</h2>
+            <div class="muted" id="resultSubtitle"></div>
+          </div>
+          <div class="btn-row">
+            <a id="downloadExcelBtn" class="btn btn-success" href="#">Stáhnout výstupní Excel (.xlsx)</a>
+            <a id="downloadZipBtn" class="btn btn-primary" href="#">Stáhnout skripty (.zip)</a>
+            <button class="btn btn-ghost" onclick="resetWorkflow()">Nový soubor</button>
+          </div>
+        </div>
+
+        <div class="stats-grid" id="statsGrid"></div>
+
+        <div class="toolbar">
+          <div class="btn-row">
+            <button class="nav-btn active" id="viewServersBtn" onclick="switchResultView('servers')">Podle serverů</button>
+            <button class="nav-btn" id="viewTableBtn" onclick="switchResultView('table')">Všechny řádky</button>
+          </div>
+          <div class="btn-row">
+            <input type="text" id="searchInput" placeholder="Hledat server, aplikaci, CVE..." style="width: 240px;" oninput="renderResults()" />
+            <select id="restartFilter" style="width: 205px;" onchange="renderResults()">
+              <option value="ALL">Všechny typy restartu</option>
+              <option value="OS_REBOOT">Restart OS nutný</option>
+              <option value="OS_REBOOT_POSSIBLE">Možný restart OS</option>
+              <option value="APP_RESTART">Restart aplikace / služby</option>
+              <option value="NONE">Bez restartu</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="serversView"></div>
+        <div id="tableView" class="hidden"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: RULES -->
+    <section id="sectionRules" class="hidden">
+      <div class="card">
+        <h2>Přidat vlastní pravidlo</h2>
+        <p class="muted">Uloží se lokálně do <code>app/custom_rules.json</code> a ihned se použije při další analýze.</p>
+        <div class="grid-3">
+          <div class="field">
+            <label for="ruleId">ID pravidla</label>
+            <input type="text" id="ruleId" placeholder="firemni_agent" />
+          </div>
+          <div class="field">
+            <label for="ruleName">Název (co se zobrazí v postupu)</label>
+            <input type="text" id="ruleName" placeholder="Firemní Agent – aktualizace" />
+          </div>
+          <div class="field">
+            <label for="ruleRestart">Nutnost restartu</label>
+            <select id="ruleRestart">
+              <option value="APP_RESTART">Restart aplikace / služby</option>
+              <option value="OS_REBOOT">Restart OS nutný</option>
+              <option value="OS_REBOOT_POSSIBLE">Možný restart OS</option>
+              <option value="NONE">Bez restartu</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-3">
+          <div class="field">
+            <label for="ruleKeywords">Klíčová slova v problému (oddělená čárkou)</label>
+            <input type="text" id="ruleKeywords" placeholder="myagent, agent\s*service" />
+          </div>
+          <div class="field">
+            <label for="rulePaths">Cesta souboru (volitelné, oddělené čárkou)</label>
+            <input type="text" id="rulePaths" placeholder="\\MyAgent\\, agent\.exe" />
+          </div>
+          <div class="field">
+            <label for="ruleCategory">Kategorie</label>
+            <select id="ruleCategory">
+              <option value="Aplikace">Aplikace</option>
+              <option value="Prohlížeč">Prohlížeč</option>
+              <option value="Runtime">Runtime</option>
+              <option value="Windows OS">Windows OS</option>
+              <option value="Windows Hardening">Windows Hardening</option>
+              <option value="Úklid">Úklid</option>
+            </select>
+          </div>
+        </div>
+        <div class="field" style="margin-bottom:10px;">
+          <label for="ruleRestartDetail">Krátká poznámka k restartu</label>
+          <input type="text" id="ruleRestartDetail" placeholder="Stačí restart služby MyAgent. Restart OS není nutný." />
+        </div>
+        <div class="field" style="margin-bottom:10px;">
+          <label for="ruleDesc">Stručný postup</label>
+          <textarea id="ruleDesc" rows="2" placeholder="Aktualizuj aplikaci z MSI balíčku a restartuj službu."></textarea>
+        </div>
+        <div class="field" style="margin-bottom:14px;">
+          <label for="ruleScript">PowerShell skript</label>
+          <textarea id="ruleScript" rows="4" placeholder="# PowerShell příkazy..."></textarea>
+        </div>
+        <button class="btn btn-primary" onclick="saveCustomRule()">Uložit pravidlo</button>
+      </div>
+
+      <div class="card">
+        <h2>Katalog pravidel (<span id="rulesCount">0</span>)</h2>
+        <div class="table-wrap" id="rulesTableWrap"></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    let currentJobId = null;
+    let analysisData = null;
+    let currentResultView = 'servers';
+    const openServers = new Set();
+    const openActionScripts = new Set();
+    const serverInnerTabs = {};
+
+    function esc(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    // Visually highlight paths, executables, flags, KB, CVE and leading action verbs
+    function formatRichText(raw) {
+      let html = esc(raw);
+
+      // Protect already-inserted spans using placeholders so regexes don't collide
+      const tokens = [];
+      const put = (snippet) => {
+        const idx = tokens.length;
+        tokens.push(snippet);
+        return `\u0000${idx}\u0000`;
+      };
+
+      // 1. Windows file paths (C:\... or HKLM:\...)
+      html = html.replace(/((?:[A-Za-z]:\\|HKLM:\\)[^\s,;()]+)/g, (m) => {
+        const clean = m.replace(/\.$/, '');
+        const trail = m.endsWith('.') ? '.' : '';
+        return put(`<code class="hl-path">${clean}</code>`) + trail;
+      });
+
+      // 2. CVE and KB identifiers
+      html = html.replace(/\b(CVE-\d{4}-\d{4,7})\b/gi, (m) =>
+        put(`<span class="hl-cve">${m.toUpperCase()}</span>`)
+      );
+      html = html.replace(/\b(KB\d{6,7})\b/gi, (m) =>
+        put(`<span class="hl-kb">${m.toUpperCase()}</span>`)
+      );
+
+      // 3. Executables, PowerShell cmdlets, registry values & silent flags
+      html = html.replace(
+        /\b([A-Za-z0-9_+.-]+\.(?:exe|msi|msu|msp|dll)|(?:Get|Set|Stop|Restart|New|Remove|Install|Disable)-[A-Z][A-Za-z]+|iisreset|EnableCertPaddingCheck|UserAuthentication|SecurityLayer|SMB1|dotnet --list-runtimes|git --version|node -v)\b/g,
+        (m) => put(`<code class="hl-cmd">${m}</code>`)
+      );
+      html = html.replace(/(\/(?:qn|norestart|S|VERYSILENT|NORESTART|quiet|silent|install|ALLUSERS)\b)/g, (m) =>
+        put(`<code class="hl-cmd">${m}</code>`)
+      );
+
+      // 4. Bold leading Czech imperative verb at start of step
+      html = html.replace(
+        /^(Ukonči|Nainstaluj|Stáhni|Ověř|Zakaž|Povol|Nastav|Zastav|Restartuj|Naplánuj|Zkontroluj|Přesuň|Zazálohuj|Spusť|Aktualizuj|Vypiš|Zjisti|Odinstaluj)\b/,
+        (m) => `<span class="hl-verb">${m}</span>`
+      );
+
+      return html.replace(/\u0000(\d+)\u0000/g, (_, idx) => tokens[Number(idx)]);
+    }
+
+    // Lightweight PowerShell syntax highlighter
+    function highlightPowerShell(code) {
+      return String(code || '').split('\n').map(rawLine => {
+        const escaped = esc(rawLine);
+        const trimmed = rawLine.trim();
+        if (trimmed.startsWith('# Krok ') || trimmed.startsWith('# ---')) {
+          return `<span class="ps-banner">${escaped}</span>`;
+        }
+        if (trimmed.startsWith('#') || trimmed.startsWith('&lt;#') || trimmed.startsWith('#&gt;')) {
+          return `<span class="ps-comment">${escaped}</span>`;
+        }
+
+        const tokens = [];
+        const put = (s) => { const i = tokens.length; tokens.push(s); return `\u0000${i}\u0000`; };
+        let line = escaped;
+
+        // Strings ('...' and "...")
+        line = line.replace(/(&quot;[^&]*?&quot;|'[^']*?')/g, m => put(`<span class="ps-string">${m}</span>`));
+        // Trailing inline comment
+        line = line.replace(/(#.*)$/, m => put(`<span class="ps-comment">${m}</span>`));
+        // Variables ($Var)
+        line = line.replace(/(\$[A-Za-z_][A-Za-z0-9_]*)/g, m => put(`<span class="ps-var">${m}</span>`));
+        // Keywords
+        line = line.replace(/\b(if|elseif|else|foreach|for|while|in|try|catch|finally|return|throw|function|param)\b/g,
+          m => put(`<span class="ps-kw">${m}</span>`));
+        // Cmdlets (Verb-Noun)
+        line = line.replace(/\b([A-Z][a-z]+-[A-Z][A-Za-z0-9]+)\b/g,
+          m => put(`<span class="ps-cmd">${m}</span>`));
+
+        return line.replace(/\u0000(\d+)\u0000/g, (_, idx) => tokens[Number(idx)]);
+      }).join('\n');
+    }
+
+    // Summarize what a single PowerShell snippet actually does
+    function describeSingleScript(script) {
+      const s = script || '';
+      const steps = [];
+      if (/Invoke-WebRequest|Invoke-RestMethod/i.test(s)) steps.push('Stáhne oficiální balíček z internetu');
+      if (/Stop-Process/i.test(s)) steps.push('ukončí běžící proces aplikace');
+      if (/Stop-Service|Restart-Service/i.test(s)) steps.push('zastaví / restartuje Windows službu');
+      if (/msiexec\.exe|Start-Process.*\/(S|VERYSILENT|quiet|install)/i.test(s)) steps.push('spustí tichou instalaci (/norestart)');
+      if (/Set-ItemProperty|New-ItemProperty|Set-SmbServerConfiguration/i.test(s)) steps.push('upraví zabezpečení v registru Windows');
+      if (/Move-Item.*Quarantine/i.test(s)) steps.push('přesune zastaralý soubor do karantény');
+      if (/Install-WindowsUpdate|UsoClient|wusa\.exe/i.test(s)) steps.push('zkontroluje KB a spustí Windows Update');
+      if (/Remove-Item.*Installer/i.test(s)) steps.push('smaže dočasný instalátor');
+      if (!steps.length) steps.push('Zkontroluje aktuální verzi a vypíše doporučený postup');
+      return steps.join(' → ');
+    }
+
+    function toggleActionScript(key) {
+      if (openActionScripts.has(key)) openActionScripts.delete(key);
+      else openActionScripts.add(key);
+      renderResults();
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+
+    function showError(msg) {
+      const el = document.getElementById('globalAlert');
+      if (!msg) { el.classList.add('hidden'); return; }
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    function setStep(step) {
+      [1, 2, 3].forEach(n => {
+        const el = document.getElementById(`pillStep${n}`);
+        el.classList.remove('active', 'done');
+        if (n < step) el.classList.add('done');
+        if (n === step) el.classList.add('active');
+      });
+      document.getElementById('stepUpload').classList.toggle('hidden', step !== 1);
+      document.getElementById('stepMapping').classList.toggle('hidden', step !== 2);
+      document.getElementById('stepResults').classList.toggle('hidden', step !== 3);
+    }
+
+    function switchTab(tab) {
+      document.getElementById('sectionAnalyze').classList.toggle('hidden', tab !== 'analyze');
+      document.getElementById('sectionRules').classList.toggle('hidden', tab !== 'rules');
+      document.getElementById('tabAnalyzeBtn').classList.toggle('active', tab === 'analyze');
+      document.getElementById('tabRulesBtn').classList.toggle('active', tab === 'rules');
+      if (tab === 'rules') loadRules();
+    }
+
+    // Dropzone
+    const dropzone = document.getElementById('dropzone');
+    const fileInput = document.getElementById('fileInput');
+    dropzone.addEventListener('click', () => fileInput.click());
+    dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('dragover'); });
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+    dropzone.addEventListener('drop', e => {
+      e.preventDefault(); dropzone.classList.remove('dragover');
+      if (e.dataTransfer.files.length) uploadFile(e.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener('change', e => {
+      if (e.target.files.length) uploadFile(e.target.files[0]);
+    });
+
+    async function loadSampleDirectly() {
+      showError('');
+      try {
+        const res = await fetch('/api/sample');
+        const blob = await res.blob();
+        const file = new File([blob], 'vzor_vulnerability.xlsx', {
+          type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        });
+        await uploadFile(file);
+      } catch (err) {
+        showError('Nepodařilo se načíst vzorový soubor.');
+      }
+    }
+
+    async function uploadFile(file) {
+      showError('');
+      const form = new FormData();
+      form.append('file', file);
+      try {
+        const res = await fetch('/api/inspect', { method: 'POST', body: form });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Chyba při nahrávání.');
+        currentJobId = data.job_id;
+        populateMappingUI(data);
+        setStep(2);
+      } catch (err) {
+        showError(err.message);
+      }
+    }
+
+    async function onSheetChange() {
+      const sheetName = document.getElementById('sheetSelect').value;
+      try {
+        const res = await fetch(`/api/inspect/${currentJobId}/sheet`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sheet_name: sheetName })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Chyba při změně listu.');
+        populateMappingUI(data);
+      } catch (err) {
+        showError(err.message);
+      }
+    }
+
+    function fillSelect(id, headers, selected, allowEmpty) {
+      const sel = document.getElementById(id);
+      sel.innerHTML = '';
+      if (allowEmpty) {
+        const opt = document.createElement('option');
+        opt.value = ''; opt.textContent = '— nevybráno —';
+        sel.appendChild(opt);
+      }
+      headers.forEach(h => {
+        const opt = document.createElement('option');
+        opt.value = h; opt.textContent = h;
+        if (h === selected) opt.selected = true;
+        sel.appendChild(opt);
+      });
+    }
+
+    function populateMappingUI(data) {
+      document.getElementById('fileMeta').textContent =
+        `${data.filename} • ${data.row_count} řádků`;
+      const sheetSel = document.getElementById('sheetSelect');
+      sheetSel.innerHTML = '';
+      data.sheets.forEach(s => {
+        const opt = document.createElement('option');
+        opt.value = s; opt.textContent = s;
+        if (s === data.selected_sheet) opt.selected = true;
+        sheetSel.appendChild(opt);
+      });
+      document.getElementById('sheetField').classList.toggle('hidden', data.sheets.length <= 1);
+
+      const m = data.suggested_mapping || {};
+      fillSelect('mapHostname', data.headers, m.hostname || data.headers[0] || '', false);
+      fillSelect('mapProblem', data.headers, m.problem || data.headers[1] || data.headers[0] || '', false);
+      fillSelect('mapFilePath', data.headers, m.file_path || '', true);
+      fillSelect('mapSeverity', data.headers, m.severity || '', true);
+      fillSelect('mapCve', data.headers, m.cve || '', true);
+      fillSelect('mapExtra', data.headers, m.extra_notes || '', true);
+
+      let html = '<table><thead><tr>' + data.headers.map(h => `<th>${esc(h)}</th>`).join('') + '</tr></thead><tbody>';
+      data.preview.forEach(row => {
+        html += '<tr>' + data.headers.map(h => `<td>${esc(row[h] || '')}</td>`).join('') + '</tr>';
+      });
+      html += '</tbody></table>';
+      document.getElementById('previewWrap').innerHTML = html;
+    }
+
+    async function runAnalysis() {
+      showError('');
+      const btn = document.getElementById('analyzeBtn');
+      btn.disabled = true; btn.textContent = 'Zpracovávám...';
+      try {
+        const res = await fetch('/api/analyze', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            job_id: currentJobId,
+            sheet_name: document.getElementById('sheetSelect').value || null,
+            hostname: document.getElementById('mapHostname').value,
+            problem: document.getElementById('mapProblem').value,
+            file_path: document.getElementById('mapFilePath').value || null,
+            severity: document.getElementById('mapSeverity').value || null,
+            cve: document.getElementById('mapCve').value || null,
+            extra_notes: document.getElementById('mapExtra').value || null
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Chyba při analýze.');
+        analysisData = data;
+        openServers.clear();
+        if (data.servers.length) openServers.add(data.servers[0].hostname);
+
+        document.getElementById('downloadExcelBtn').href = `/api/export/excel/${currentJobId}`;
+        document.getElementById('downloadZipBtn').href = `/api/export/scripts/${currentJobId}`;
+        const manualNote = data.stats.unmatched_findings > 0
+          ? ` • ${data.stats.unmatched_findings}× k ruční kontrole`
+          : ' • vše rozpoznáno automaticky';
+        document.getElementById('resultSubtitle').textContent =
+          `${data.filename} • ${data.stats.total_servers} serverů • ${data.stats.total_findings} nálezů${manualNote}`;
+
+        renderStats(data.stats);
+        renderResults();
+        setStep(3);
+      } catch (err) {
+        showError(err.message);
+      } finally {
+        btn.disabled = false; btn.textContent = 'Vygenerovat řešení a skripty';
+      }
+    }
+
+    function filterByStat(val) {
+      document.getElementById('restartFilter').value = val;
+      renderStats(analysisData.stats);
+      renderResults();
+    }
+
+    function renderStats(st) {
+      const rf = document.getElementById('restartFilter').value;
+      const cards = [
+        { key: 'ALL', label: 'Serverů celkem', val: st.total_servers, sub: `${st.total_findings} nálezů`, color: '' },
+        { key: 'OS_REBOOT', label: 'Nutný restart OS', val: st.os_reboot_servers, sub: 'plánovat servisní okno', color: 'var(--red)' },
+        { key: 'OS_REBOOT_POSSIBLE', label: 'Možný restart OS', val: st.os_reboot_possible_servers, sub: 'dle zamčených DLL / služeb', color: 'var(--orange)' },
+        { key: 'APP_RESTART', label: 'Jen restart aplikace', val: st.app_restart_servers, sub: 'bez restartu serveru', color: 'var(--blue)' },
+      ];
+      document.getElementById('statsGrid').innerHTML = cards.map(c => `
+        <div class="stat-card ${rf === c.key ? 'active-filter' : ''}" onclick="filterByStat('${c.key}')">
+          <div class="stat-label">${c.label}</div>
+          <div class="stat-val" style="${c.color ? 'color:' + c.color : ''}">${c.val}</div>
+          <div class="stat-sub">${c.sub}</div>
+        </div>
+      `).join('');
+    }
+
+    function switchResultView(view) {
+      currentResultView = view;
+      document.getElementById('viewServersBtn').classList.toggle('active', view === 'servers');
+      document.getElementById('viewTableBtn').classList.toggle('active', view === 'table');
+      document.getElementById('serversView').classList.toggle('hidden', view !== 'servers');
+      document.getElementById('tableView').classList.toggle('hidden', view !== 'table');
+      renderResults();
+    }
+
+    function copyText(text, label) {
+      navigator.clipboard.writeText(text).then(() => showToast(label || 'Zkopírováno do schránky'));
+    }
+
+    function toggleServer(hostname) {
+      if (openServers.has(hostname)) openServers.delete(hostname);
+      else openServers.add(hostname);
+      renderResults();
+    }
+
+    function setInnerTab(hostname, tab) {
+      serverInnerTabs[hostname] = tab;
+      renderResults();
+    }
+
+    function copyServerScript(hostname) {
+      const s = analysisData.servers.find(x => x.hostname === hostname);
+      if (s) copyText(s.combined_script, `Skript pro ${hostname} zkopírován`);
+    }
+
+    function copyActionScript(hostname, actionIdx) {
+      const s = analysisData.servers.find(x => x.hostname === hostname);
+      if (s && s.actions[actionIdx]) {
+        copyText(s.actions[actionIdx].script, 'Plný skript pro akci zkopírován');
+      }
+    }
+
+    function copyActionOneliner(hostname, actionIdx) {
+      const s = analysisData.servers.find(x => x.hostname === hostname);
+      if (s && s.actions[actionIdx] && s.actions[actionIdx].oneliner) {
+        copyText(s.actions[actionIdx].oneliner, 'One-liner zkopírován do schránky');
+      }
+    }
+
+    function copyFindingOneliner(rowNumber) {
+      const f = analysisData.findings.find(x => x.row_number === rowNumber);
+      if (f && f.oneliner) copyText(f.oneliner, 'One-liner zkopírován');
+    }
+
+    function copyFindingScript(rowNumber) {
+      const f = analysisData.findings.find(x => x.row_number === rowNumber);
+      if (f) copyText(f.script, 'Skript zkopírován');
+    }
+
+    function renderResults() {
+      if (!analysisData) return;
+      const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+      const rf = document.getElementById('restartFilter').value;
+
+      if (currentResultView === 'servers') {
+        const filtered = analysisData.servers.filter(s => {
+          if (rf !== 'ALL' && s.restart_type !== rf) return false;
+          if (!q) return true;
+          const hay = (s.hostname + ' ' + s.action_summary + ' ' + s.categories.join(' ')).toLowerCase();
+          return hay.includes(q);
+        });
+        if (!filtered.length) {
+          document.getElementById('serversView').innerHTML =
+            '<div class="card muted">Žádné servery neodpovídají zvolenému filtru.</div>';
+          return;
+        }
+        document.getElementById('serversView').innerHTML = filtered.map(s => {
+          const isOpen = openServers.has(s.hostname);
+          const activeTab = serverInnerTabs[s.hostname] || 'steps';
+          const shortTopics = s.actions.map(a => a.title.split('–')[0].trim()).join(' • ');
+          const hostAttr = esc(s.hostname).replace(/'/g, "\\'");
+
+          let bodyHtml = '';
+          if (isOpen) {
+            let tabContent = '';
+            if (activeTab === 'steps') {
+              tabContent = s.actions.map((a, aIdx) => {
+                const scriptKey = `${s.hostname}::${aIdx}`;
+                const showInlineScript = openActionScripts.has(scriptKey);
+                const scriptSummary = describeSingleScript(a.script);
+                return `
+                <div class="action-item accent-${esc(a.restart_type)}">
+                  <div class="action-head">
+                    <div class="action-title-wrap">
+                      <span class="action-num">${aIdx + 1}</span>
+                      <span class="action-title">${formatRichText(a.title)}</span>
+                      <span class="badge badge-${esc(a.restart_type)}">${esc(a.restart_label)}</span>
+                      ${a.affected_count > 1 ? `<span class="badge badge-neutral">řeší ${a.affected_count} nálezů</span>` : ''}
+                    </div>
+                    <div class="btn-row">
+                      ${a.oneliner ? `<button class="btn btn-primary btn-sm" onclick="copyActionOneliner('${hostAttr}', ${aIdx})">Kopírovat one-liner</button>` : ''}
+                      <button class="btn btn-ghost btn-sm" onclick="toggleActionScript('${esc(scriptKey).replace(/'/g, "\\'")}')">${showInlineScript ? 'Skrýt plný skript' : 'Plný skript'}</button>
+                      <button class="btn btn-secondary btn-sm" onclick="copyActionScript('${hostAttr}', ${aIdx})">Kopírovat .ps1</button>
+                    </div>
+                  </div>
+                  <ul class="action-steps">
+                    ${a.steps.map((st, stIdx) => `<li><span class="step-dot">${stIdx + 1}</span><span>${formatRichText(st)}</span></li>`).join('')}
+                  </ul>
+                  <div class="restart-strip rs-${esc(a.restart_type)}">
+                    <span><strong>Restart:</strong> ${formatRichText(a.restart_detail)}</span>
+                    ${a.cves.length ? `<span>${a.cves.map(c => `<span class="hl-cve">${esc(c)}</span>`).join(' ')}</span>` : ''}
+                  </div>
+                  ${a.oneliner ? `
+                    <div class="oneliner-box">
+                      <span class="oneliner-tag">One-liner</span>
+                      <div class="oneliner-code">${highlightPowerShell(a.oneliner)}</div>
+                    </div>
+                  ` : ''}
+                  ${showInlineScript ? `
+                    <div class="inline-script-box">
+                      <div class="muted" style="margin-bottom:6px; font-size:12px;">
+                        <strong style="color:#e2e8f0;">Co skript provede:</strong> ${esc(scriptSummary)}
+                      </div>
+                      <div class="code-block">${highlightPowerShell(a.script)}</div>
+                    </div>
+                  ` : ''}
+                </div>
+              `;
+              }).join('');
+            } else if (activeTab === 'script') {
+              const flowChips = s.actions.map((a, idx) =>
+                `<span class="flow-chip">${idx + 1}. ${esc(a.title.split('–')[0].trim())}</span>`
+              ).join('<span class="flow-arrow">→</span>');
+              const rebootFact = s.restart_type === 'OS_REBOOT'
+                ? 'Skript server sám nerestartuje (/norestart), ale po dokončení je nutný ruční restart OS.'
+                : s.restart_type === 'OS_REBOOT_POSSIBLE'
+                ? 'Skript server sám nerestartuje; po dokončení ověř, zda nevyžaduje restart OS.'
+                : 'Restart serveru není nutný (skript jen restartuje dotčené aplikace/služby).';
+
+              tabContent = `
+                <div class="script-overview">
+                  <div class="toolbar" style="margin-bottom:10px;">
+                    <div class="script-overview-title" style="margin:0;">Co tento kompletní skript pro ${esc(s.hostname)} provede</div>
+                    <div class="btn-row">
+                      <button class="btn btn-secondary btn-sm" onclick="copyServerScript('${hostAttr}')">Kopírovat celý skript</button>
+                      <a class="btn btn-primary btn-sm" href="/api/export/script/${currentJobId}/${encodeURIComponent(s.hostname)}">Stáhnout .ps1</a>
+                    </div>
+                  </div>
+                  <div class="script-facts">
+                    <div class="script-fact"><strong>Spuštění</strong>PowerShell jako Administrátor (5.1 / 7+)</div>
+                    <div class="script-fact"><strong>Logování</strong>Ukládá log do <code class="hl-path">C:\\Temp\\Mitigace\\Logs\\</code></div>
+                    <div class="script-fact"><strong>Restart</strong>${esc(rebootFact)}</div>
+                  </div>
+                  <div class="muted" style="margin-bottom:6px; font-size:12px; font-weight:600;">Pořadí akcí ve skriptu (deduplikováno):</div>
+                  <div class="script-flow">${flowChips}</div>
+                </div>
+                <div class="code-block">${highlightPowerShell(s.combined_script)}</div>
+              `;
+            } else {
+              tabContent = `
+                <div class="table-wrap">
+                  <table>
+                    <thead><tr><th>Řádek</th><th>Problém z Excelu</th><th>Cesta souboru</th><th>CVE / KB</th><th>Restart</th></tr></thead>
+                    <tbody>
+                      ${s.findings.map(f => `
+                        <tr>
+                          <td>${f.row_number}</td>
+                          <td>${esc(f.problem)}</td>
+                          <td style="font-family:monospace; font-size:12px;">${esc(f.file_path || '—')}</td>
+                          <td>${esc([...f.detected_cves, ...f.detected_kbs].join(', ') || '—')}</td>
+                          <td><span class="badge badge-${esc(f.restart_type)}">${esc(f.restart_label)}</span></td>
+                        </tr>
+                      `).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              `;
+            }
+
+            bodyHtml = `
+              <div class="server-body">
+                <div class="inner-tabs">
+                  <button class="inner-tab ${activeTab === 'steps' ? 'active' : ''}" onclick="setInnerTab('${hostAttr}', 'steps')">Postup krok za krokem (${s.actions.length})</button>
+                  <button class="inner-tab ${activeTab === 'script' ? 'active' : ''}" onclick="setInnerTab('${hostAttr}', 'script')">PowerShell skript (.ps1)</button>
+                  <button class="inner-tab ${activeTab === 'rows' ? 'active' : ''}" onclick="setInnerTab('${hostAttr}', 'rows')">Řádky z Excelu (${s.findings.length})</button>
+                </div>
+                ${tabContent}
+              </div>
+            `;
+          }
+
+          return `
+            <div class="server-card">
+              <div class="server-head" onclick="toggleServer('${hostAttr}')">
+                <div class="server-left">
+                  <div class="server-top">
+                    <span class="server-host">${esc(s.hostname)}</span>
+                    <span class="badge badge-${esc(s.restart_type)}">${esc(s.restart_label)}</span>
+                    <span class="badge badge-neutral">${s.actions.length} ${s.actions.length === 1 ? 'akce' : (s.actions.length < 5 ? 'akce' : 'akcí')}</span>
+                  </div>
+                  <div class="server-summary-line">${esc(shortTopics)}</div>
+                </div>
+                <div class="btn-row" onclick="event.stopPropagation()">
+                  <a class="btn btn-secondary btn-sm" href="/api/export/script/${currentJobId}/${encodeURIComponent(s.hostname)}">Stáhnout .ps1</a>
+                  <span class="chevron" onclick="toggleServer('${hostAttr}')">${isOpen ? '▲' : '▼'}</span>
+                </div>
+              </div>
+              ${bodyHtml}
+            </div>
+          `;
+        }).join('');
+      } else {
+        const filtered = analysisData.findings.filter(f => {
+          if (rf !== 'ALL' && f.restart_type !== rf) return false;
+          if (!q) return true;
+          const hay = (f.hostname + ' ' + f.problem + ' ' + f.file_path + ' ' + f.rule_name + ' ' + f.detected_cves.join(' ')).toLowerCase();
+          return hay.includes(q);
+        });
+        document.getElementById('tableView').innerHTML = `
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Server</th><th>Problém & cesta</th><th>Restart</th><th>Co udělat</th><th>Skript</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${filtered.map(f => `
+                  <tr>
+                    <td style="font-family:monospace; font-weight:700; white-space:nowrap;">${esc(f.hostname)}<div class="muted">ř. ${f.row_number}</div></td>
+                    <td>
+                      <strong>${esc(f.problem)}</strong>
+                      ${f.file_path ? `<div class="muted" style="font-family:monospace; font-size:11px; margin-top:3px;">${esc(f.file_path)}</div>` : ''}
+                      ${f.detected_cves.length ? `<div class="muted" style="margin-top:2px;">${esc(f.detected_cves.join(', '))}</div>` : ''}
+                    </td>
+                    <td>
+                      <span class="badge badge-${esc(f.restart_type)}">${esc(f.restart_label)}</span>
+                      <div class="muted" style="font-size:11px; margin-top:4px; max-width:190px;">${esc(f.restart_detail)}</div>
+                    </td>
+                    <td>
+                      <ul class="bullet-list">${(f.steps || [f.description]).map(st => `<li>${formatRichText(st)}</li>`).join('')}</ul>
+                    </td>
+                    <td>
+                      <div class="btn-row" style="gap:6px;">
+                        ${f.oneliner ? `<button class="btn btn-primary btn-sm" onclick="copyFindingOneliner(${f.row_number})">One-liner</button>` : ''}
+                        <button class="btn btn-secondary btn-sm" onclick="copyFindingScript(${f.row_number})">Skript</button>
+                      </div>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+    }
+
+    function resetWorkflow() {
+      currentJobId = null; analysisData = null; fileInput.value = '';
+      showError(''); setStep(1);
+    }
+
+    async function loadRules() {
+      const res = await fetch('/api/rules');
+      const data = await res.json();
+      document.getElementById('rulesCount').textContent = data.count;
+      document.getElementById('rulesTableWrap').innerHTML = `
+        <table>
+          <thead><tr><th>Název</th><th>Kategorie</th><th>Restart</th><th>Klíčová slova</th><th>Zdroj</th></tr></thead>
+          <tbody>
+            ${data.rules.map(r => `
+              <tr>
+                <td><strong>${esc(r.name)}</strong><div class="muted" style="font-family:monospace; font-size:11px;">${esc(r.id)}</div></td>
+                <td>${esc(r.category)}</td>
+                <td><span class="badge badge-${esc(r.restart_type)}">${esc(r.restart_type)}</span></td>
+                <td style="font-family:monospace; font-size:12px;">${esc((r.match_keywords || []).join(', '))}</td>
+                <td><span class="badge badge-neutral">${r._source === 'custom' ? 'Vlastní' : 'Vestavěné'}</span></td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    async function saveCustomRule() {
+      showError('');
+      const payload = {
+        id: document.getElementById('ruleId').value.trim(),
+        name: document.getElementById('ruleName').value.trim(),
+        category: document.getElementById('ruleCategory').value,
+        restart_type: document.getElementById('ruleRestart').value,
+        match_keywords: document.getElementById('ruleKeywords').value.split(',').map(s => s.trim()).filter(Boolean),
+        path_keywords: document.getElementById('rulePaths').value.split(',').map(s => s.trim()).filter(Boolean),
+        restart_detail: document.getElementById('ruleRestartDetail').value.trim(),
+        description: document.getElementById('ruleDesc').value.trim(),
+        script_template: document.getElementById('ruleScript').value.trim()
+      };
+      try {
+        const res = await fetch('/api/rules', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Nepodařilo se uložit pravidlo.');
+        showToast('Pravidlo uloženo');
+        loadRules();
+      } catch (err) {
+        showError(err.message);
+      }
+    }
+  </script>
+</body>
+</html>

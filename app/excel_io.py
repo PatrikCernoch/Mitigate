@@ -1,0 +1,559 @@
+"""Excel/CSV parsing, column auto-mapping, and formatted Excel/ZIP export."""
+from __future__ import annotations
+
+import csv
+import io
+import re
+import zipfile
+from typing import Dict, List, Optional, Tuple
+
+import openpyxl
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.utils import get_column_letter
+
+from app.models import (
+    ColumnMapping,
+    RemediationResult,
+    RestartType,
+    ServerSummary,
+    VulnerabilityRow,
+)
+
+COLUMN_SYNONYMS: Dict[str, List[str]] = {
+    "hostname": [
+        "hostname",
+        "host name",
+        "host",
+        "server",
+        "server name",
+        "device name",
+        "devicename",
+        "asset",
+        "asset name",
+        "dns",
+        "dns name",
+        "fqdn",
+        "computer",
+        "computer name",
+        "název serveru",
+        "nazev serveru",
+        "počítač",
+        "pocitac",
+        "zařízení",
+        "zarizeni",
+        "ip address",
+        "ip",
+    ],
+    "problem": [
+        "problem",
+        "problém",
+        "vulnerability",
+        "zranitelnost",
+        "plugin name",
+        "plugin",
+        "title",
+        "finding",
+        "issue",
+        "popis",
+        "popis problému",
+        "description",
+        "name",
+        "název",
+        "nazev",
+        "qid title",
+        "software",
+        "product",
+        "aplikace",
+    ],
+    "file_path": [
+        "file path",
+        "filepath",
+        "path",
+        "umístění souboru",
+        "umisteni souboru",
+        "umístění",
+        "umisteni",
+        "cesta",
+        "cesta k souboru",
+        "location",
+        "file",
+        "soubor",
+        "install path",
+        "executable",
+        "plugin output",
+        "evidence",
+    ],
+    "severity": [
+        "severity",
+        "závažnost",
+        "zavaznost",
+        "risk",
+        "riziko",
+        "criticality",
+        "priority",
+        "priorita",
+        "cvss",
+        "level",
+    ],
+    "cve": [
+        "cve",
+        "cve id",
+        "cves",
+        "cve_id",
+        "kb",
+        "kb article",
+        "vulnerability id",
+    ],
+    "extra_notes": [
+        "solution",
+        "řešení",
+        "reseni",
+        "remediation",
+        "poznámka",
+        "poznamka",
+        "notes",
+        "installed version",
+        "version",
+        "verze",
+        "synopsis",
+        "output",
+        "detail",
+    ],
+}
+
+
+def _normalize_header(text: str) -> str:
+    return re.sub(r"\s+", " ", (text or "").strip().lower())
+
+
+def suggest_column_mapping(headers: List[str]) -> Dict[str, Optional[str]]:
+    """Auto-detect likely column mapping from sheet headers."""
+    normalized = [(h, _normalize_header(h)) for h in headers if h]
+    mapping: Dict[str, Optional[str]] = {
+        "hostname": None,
+        "problem": None,
+        "file_path": None,
+        "severity": None,
+        "cve": None,
+        "extra_notes": None,
+    }
+    used_headers = set()
+
+    # Exact match pass first
+    for field_name, synonyms in COLUMN_SYNONYMS.items():
+        for orig, norm in normalized:
+            if orig in used_headers:
+                continue
+            if norm in synonyms:
+                mapping[field_name] = orig
+                used_headers.add(orig)
+                break
+
+    # Substring match pass for remaining fields
+    for field_name, synonyms in COLUMN_SYNONYMS.items():
+        if mapping[field_name] is not None:
+            continue
+        for orig, norm in normalized:
+            if orig in used_headers:
+                continue
+            if any(syn in norm for syn in synonyms if len(syn) >= 4):
+                mapping[field_name] = orig
+                used_headers.add(orig)
+                break
+
+    return mapping
+
+
+def _read_csv_rows(content: bytes) -> Tuple[List[str], List[Dict[str, str]]]:
+    text = None
+    for encoding in ("utf-8-sig", "utf-8", "cp1250", "latin-1"):
+        try:
+            text = content.decode(encoding)
+            break
+        except UnicodeDecodeError:
+            continue
+    if text is None:
+        raise ValueError("Nepodařilo se dekódovat CSV soubor.")
+
+    sample = text[:4096]
+    try:
+        dialect = csv.Sniffer().sniff(sample, delimiters=",;\t")
+    except csv.Error:
+        dialect = csv.excel
+        if sample.count(";") > sample.count(","):
+            dialect.delimiter = ";"
+
+    reader = csv.DictReader(io.StringIO(text), dialect=dialect)
+    headers = [h.strip() for h in (reader.fieldnames or []) if h and h.strip()]
+    rows: List[Dict[str, str]] = []
+    for raw in reader:
+        cleaned = {
+            (k.strip() if k else ""): (v.strip() if isinstance(v, str) else "")
+            for k, v in raw.items()
+            if k and k.strip()
+        }
+        if any(cleaned.values()):
+            rows.append(cleaned)
+    return headers, rows
+
+
+def inspect_spreadsheet(
+    content: bytes, filename: str, sheet_name: Optional[str] = None
+) -> Dict[str, object]:
+    """Read headers, available sheets, suggested mapping, and preview rows."""
+    lower_name = (filename or "").lower()
+    if lower_name.endswith(".csv"):
+        headers, rows = _read_csv_rows(content)
+        return {
+            "sheets": ["CSV"],
+            "selected_sheet": "CSV",
+            "headers": headers,
+            "row_count": len(rows),
+            "suggested_mapping": suggest_column_mapping(headers),
+            "preview": rows[:5],
+        }
+
+    wb = openpyxl.load_workbook(io.BytesIO(content), data_only=True, read_only=True)
+    try:
+        sheets = list(wb.sheetnames)
+        if not sheets:
+            raise ValueError("Excel neobsahuje žádné listy.")
+        selected = sheet_name if sheet_name in sheets else sheets[0]
+        ws = wb[selected]
+        headers, rows = _extract_sheet_rows(ws)
+    finally:
+        wb.close()
+
+    return {
+        "sheets": sheets,
+        "selected_sheet": selected,
+        "headers": headers,
+        "row_count": len(rows),
+        "suggested_mapping": suggest_column_mapping(headers),
+        "preview": rows[:5],
+    }
+
+
+def _extract_sheet_rows(ws) -> Tuple[List[str], List[Dict[str, str]]]:
+    all_rows = list(ws.iter_rows(values_only=True))
+    if not all_rows:
+        return [], []
+
+    # Find first row that looks like a header (at least 2 non-empty cells)
+    header_idx = 0
+    for idx, row in enumerate(all_rows[:15]):
+        non_empty = [c for c in row if c is not None and str(c).strip() != ""]
+        if len(non_empty) >= 2:
+            header_idx = idx
+            break
+
+    raw_headers = all_rows[header_idx]
+    headers: List[str] = []
+    seen_counts: Dict[str, int] = {}
+    for col_i, cell in enumerate(raw_headers):
+        name = str(cell).strip() if cell is not None and str(cell).strip() else f"Sloupec_{col_i + 1}"
+        if name in seen_counts:
+            seen_counts[name] += 1
+            name = f"{name}_{seen_counts[name]}"
+        else:
+            seen_counts[name] = 1
+        headers.append(name)
+
+    parsed_rows: List[Dict[str, str]] = []
+    for data_row in all_rows[header_idx + 1 :]:
+        record: Dict[str, str] = {}
+        has_value = False
+        for idx, header in enumerate(headers):
+            val = data_row[idx] if idx < len(data_row) else None
+            text = str(val).strip() if val is not None else ""
+            if text:
+                has_value = True
+            record[header] = text
+        if has_value:
+            parsed_rows.append(record)
+
+    return headers, parsed_rows
+
+
+def parse_vulnerabilities(
+    content: bytes,
+    filename: str,
+    mapping: ColumnMapping,
+    sheet_name: Optional[str] = None,
+) -> List[VulnerabilityRow]:
+    """Parse spreadsheet rows into VulnerabilityRow objects using ColumnMapping."""
+    lower_name = (filename or "").lower()
+    if lower_name.endswith(".csv"):
+        _, raw_rows = _read_csv_rows(content)
+    else:
+        wb = openpyxl.load_workbook(io.BytesIO(content), data_only=True, read_only=True)
+        try:
+            selected = sheet_name if sheet_name in wb.sheetnames else wb.sheetnames[0]
+            ws = wb[selected]
+            _, raw_rows = _extract_sheet_rows(ws)
+        finally:
+            wb.close()
+
+    result: List[VulnerabilityRow] = []
+    for idx, rec in enumerate(raw_rows, start=2):
+        hostname = rec.get(mapping.hostname, "").strip()
+        problem = rec.get(mapping.problem, "").strip()
+        file_path = rec.get(mapping.file_path, "").strip() if mapping.file_path else ""
+        severity = rec.get(mapping.severity, "").strip() if mapping.severity else ""
+        cve = rec.get(mapping.cve, "").strip() if mapping.cve else ""
+        extra = rec.get(mapping.extra_notes, "").strip() if mapping.extra_notes else ""
+
+        if not hostname and not problem and not file_path:
+            continue
+
+        result.append(
+            VulnerabilityRow(
+                row_number=idx,
+                hostname=hostname or "NEZNÁMÝ_SERVER",
+                problem=problem or "(bez popisu)",
+                file_path=file_path,
+                severity=severity,
+                cve=cve,
+                extra_notes=extra,
+                raw_data=rec,
+            )
+        )
+    return result
+
+
+# --- Styling constants for Excel export ---
+HEADER_FILL = PatternFill(start_color="1E293B", end_color="1E293B", fill_type="solid")
+HEADER_FONT = Font(name="Calibri", size=11, bold=True, color="FFFFFF")
+BODY_FONT = Font(name="Calibri", size=10, color="0F172A")
+CODE_FONT = Font(name="Consolas", size=9, color="0F172A")
+BOLD_FONT = Font(name="Calibri", size=10, bold=True, color="0F172A")
+
+THIN_BORDER = Border(
+    left=Side(style="thin", color="CBD5E1"),
+    right=Side(style="thin", color="CBD5E1"),
+    top=Side(style="thin", color="CBD5E1"),
+    bottom=Side(style="thin", color="CBD5E1"),
+)
+
+RESTART_STYLES = {
+    RestartType.OS_REBOOT: (
+        PatternFill(start_color="FEE2E2", end_color="FEE2E2", fill_type="solid"),
+        Font(name="Calibri", size=10, bold=True, color="991B1B"),
+    ),
+    RestartType.OS_REBOOT_POSSIBLE: (
+        PatternFill(start_color="FFEDD5", end_color="FFEDD5", fill_type="solid"),
+        Font(name="Calibri", size=10, bold=True, color="9A3412"),
+    ),
+    RestartType.APP_RESTART: (
+        PatternFill(start_color="DBEAFE", end_color="DBEAFE", fill_type="solid"),
+        Font(name="Calibri", size=10, bold=True, color="1E40AF"),
+    ),
+    RestartType.NONE: (
+        PatternFill(start_color="DCFCE7", end_color="DCFCE7", fill_type="solid"),
+        Font(name="Calibri", size=10, bold=True, color="166534"),
+    ),
+}
+
+
+def _style_header_row(ws, col_widths: List[int]) -> None:
+    ws.row_dimensions[1].height = 28
+    for col_idx, width in enumerate(col_widths, start=1):
+        cell = ws.cell(row=1, column=col_idx)
+        cell.fill = HEADER_FILL
+        cell.font = HEADER_FONT
+        cell.alignment = Alignment(horizontal="left", vertical="center", wrap_text=True)
+        cell.border = THIN_BORDER
+        ws.column_dimensions[get_column_letter(col_idx)].width = width
+    ws.freeze_panes = "A2"
+    ws.auto_filter.ref = f"A1:{get_column_letter(len(col_widths))}{ws.max_row}"
+
+
+def export_excel(
+    results: List[RemediationResult], summaries: List[ServerSummary]
+) -> bytes:
+    """Generate formatted multi-sheet Excel workbook with server summaries and detailed remediations."""
+    wb = openpyxl.Workbook()
+
+    # Sheet 1: Přehled dle serverů
+    ws_srv = wb.active
+    ws_srv.title = "Přehled dle serverů"
+    srv_headers = [
+        "Hostname",
+        "Nálezů celkem",
+        "Unikátních akcí",
+        "Kategorie",
+        "Nutnost restartu",
+        "Důvody restartu",
+        "Slovní postup mitigace pro server",
+        "Kompletní PowerShell skript (.ps1)",
+    ]
+    ws_srv.append(srv_headers)
+
+    for srv in summaries:
+        ws_srv.append(
+            [
+                srv.hostname,
+                srv.total_findings,
+                srv.unique_actions_count,
+                ", ".join(srv.categories),
+                srv.restart_label,
+                "\n".join(srv.restart_reasons) if srv.restart_reasons else "Bez restartu",
+                srv.action_summary,
+                srv.combined_script,
+            ]
+        )
+        row_idx = ws_srv.max_row
+        for col_idx in range(1, len(srv_headers) + 1):
+            cell = ws_srv.cell(row=row_idx, column=col_idx)
+            cell.border = THIN_BORDER
+            cell.alignment = Alignment(vertical="top", wrap_text=True)
+            if col_idx == 1:
+                cell.font = BOLD_FONT
+            elif col_idx == 5:
+                fill, font = RESTART_STYLES[srv.restart_type]
+                cell.fill = fill
+                cell.font = font
+                cell.alignment = Alignment(horizontal="center", vertical="top", wrap_text=True)
+            elif col_idx == 8:
+                cell.font = CODE_FONT
+            else:
+                cell.font = BODY_FONT
+
+        line_count = max(
+            srv.action_summary.count("\n") + 1,
+            min(srv.combined_script.count("\n") + 1, 25),
+            3,
+        )
+        ws_srv.row_dimensions[row_idx].height = min(max(line_count * 14, 36), 340)
+
+    _style_header_row(ws_srv, [22, 14, 15, 28, 24, 34, 58, 72])
+
+    # Sheet 2: Detailní mitigace (řádek po řádku)
+    ws_det = wb.create_sheet(title="Detailní mitigace")
+    det_headers = [
+        "Řádek",
+        "Hostname",
+        "Problém (vstup)",
+        "Umístění souboru",
+        "Závažnost",
+        "CVE",
+        "KB",
+        "Pravidlo",
+        "Kategorie",
+        "Spolehlivost",
+        "Nutnost restartu",
+        "Detail restartu",
+        "Slovní popis řešení",
+        "One-liner (PowerShell)",
+        "PowerShell skript",
+    ]
+    ws_det.append(det_headers)
+
+    for res in results:
+        steps_text = "\n".join(f"• {s}" for s in res.steps) if res.steps else res.description
+        ws_det.append(
+            [
+                res.row_number,
+                res.hostname,
+                res.problem,
+                res.file_path,
+                res.severity,
+                ", ".join(res.detected_cves),
+                ", ".join(res.detected_kbs),
+                res.rule_name,
+                res.category,
+                res.confidence,
+                res.restart_label,
+                res.restart_detail,
+                steps_text,
+                res.oneliner,
+                res.script,
+            ]
+        )
+        row_idx = ws_det.max_row
+        for col_idx in range(1, len(det_headers) + 1):
+            cell = ws_det.cell(row=row_idx, column=col_idx)
+            cell.border = THIN_BORDER
+            cell.alignment = Alignment(vertical="top", wrap_text=True)
+            if col_idx == 2:
+                cell.font = BOLD_FONT
+            elif col_idx == 11:
+                fill, font = RESTART_STYLES[res.restart_type]
+                cell.fill = fill
+                cell.font = font
+                cell.alignment = Alignment(horizontal="center", vertical="top", wrap_text=True)
+            elif col_idx in (14, 15):
+                cell.font = CODE_FONT
+            else:
+                cell.font = BODY_FONT
+
+        line_count = max(
+            res.description.count("\n") + 2,
+            min(res.script.count("\n") + 1, 18),
+            3,
+        )
+        ws_det.row_dimensions[row_idx].height = min(max(line_count * 14, 34), 260)
+
+    _style_header_row(ws_det, [8, 20, 36, 36, 13, 20, 14, 30, 22, 18, 24, 34, 52, 56, 68])
+
+    # Sheet 3: Statistika & Manuální kontrola
+    ws_stat = wb.create_sheet(title="Statistika")
+    ws_stat.append(["Metrika", "Hodnota"])
+    total_servers = len(summaries)
+    os_reboots = sum(1 for s in summaries if s.restart_type == RestartType.OS_REBOOT)
+    possible_reboots = sum(
+        1 for s in summaries if s.restart_type == RestartType.OS_REBOOT_POSSIBLE
+    )
+    app_restarts = sum(1 for s in summaries if s.restart_type == RestartType.APP_RESTART)
+    no_restarts = sum(1 for s in summaries if s.restart_type == RestartType.NONE)
+    matched_rows = sum(1 for r in results if r.matched)
+    unmatched_rows = len(results) - matched_rows
+
+    stats_rows = [
+        ("Celkem serverů", total_servers),
+        ("Celkem nálezů (řádků)", len(results)),
+        ("Automaticky rozpoznáno", matched_rows),
+        ("K manuální kontrole", unmatched_rows),
+        ("Servery vyžadující RESTART OS", os_reboots),
+        ("Servery s MOŽNÝM restartem OS", possible_reboots),
+        ("Servery pouze s restartem aplikace/služby", app_restarts),
+        ("Servery bez nutnosti restartu", no_restarts),
+    ]
+    for label, val in stats_rows:
+        ws_stat.append([label, val])
+        r = ws_stat.max_row
+        ws_stat.cell(row=r, column=1).font = BOLD_FONT
+        ws_stat.cell(row=r, column=2).font = BODY_FONT
+        ws_stat.cell(row=r, column=1).border = THIN_BORDER
+        ws_stat.cell(row=r, column=2).border = THIN_BORDER
+
+    _style_header_row(ws_stat, [42, 18])
+
+    output = io.BytesIO()
+    wb.save(output)
+    return output.getvalue()
+
+
+def export_scripts_zip(summaries: List[ServerSummary]) -> bytes:
+    """Bundle per-server PowerShell (.ps1) scripts into a ZIP archive (UTF-8 with BOM for PS 5.1)."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        readme_lines = [
+            "MITIGACE VULNERABILIT – PŘEHLED SERVEROVÝCH SKRIPTŮ",
+            "===================================================",
+            "",
+            "Každý .ps1 soubor spusť na příslušném Windows serveru jako Administrátor.",
+            "Skripty automaticky ukládají log do C:\\Temp\\Mitigace\\Logs\\",
+            "",
+            "Přehled serverů:",
+        ]
+        for srv in summaries:
+            safe_name = re.sub(r"[^A-Za-z0-9._-]+", "_", srv.hostname).strip("_") or "server"
+            script_filename = f"{safe_name}_mitigace.ps1"
+            # UTF-8 with BOM ensures Windows PowerShell 5.1 renders Czech diacritics cleanly
+            zf.writestr(script_filename, srv.combined_script.encode("utf-8-sig"))
+            readme_lines.append(
+                f"- {srv.hostname} -> {script_filename} | Akcí: {srv.unique_actions_count} | {srv.restart_label}"
+            )
+        zf.writestr("README_postup.txt", "\n".join(readme_lines).encode("utf-8-sig"))
+    return buf.getvalue()

@@ -1,0 +1,123 @@
+"""End-to-end tests for the remediation engine, Excel I/O, and FastAPI backend."""
+from __future__ import annotations
+
+import io
+import zipfile
+from pathlib import Path
+
+import openpyxl
+from fastapi.testclient import TestClient
+
+from app.engine import RemediationEngine
+from app.main import app
+from app.models import RestartType, VulnerabilityRow
+
+
+def test_engine_matching_and_deduplication(tmp_path: Path):
+    engine = RemediationEngine(custom_path=tmp_path / "custom.json")
+    rows = [
+        VulnerabilityRow(2, "SRV-01", "Google Chrome < 131 Multiple CVEs", r"C:\Program Files\Google\Chrome\Application\chrome.exe", "High", "CVE-2024-11110"),
+        VulnerabilityRow(3, "SRV-01", "Google Chrome V8 Bug", r"C:\Program Files\Google\Chrome\Application\chrome.exe", "Critical", "CVE-2024-11111"),
+        VulnerabilityRow(4, "SRV-01", "7-Zip Outdated", r"C:\Program Files\7-Zip\7z.exe", "High", ""),
+        VulnerabilityRow(5, "SRV-02", "Windows Server Missing KB5046615", r"C:\Windows\System32\ntoskrnl.exe", "Critical", "CVE-2024-43451"),
+        VulnerabilityRow(6, "SRV-02", "Stale Installer Leftover", r"C:\Users\admin\Downloads\7z2201-x64.msi", "Medium", ""),
+        VulnerabilityRow(7, "SRV-03", "Some Unknown Proprietary App 1.0", r"C:\Custom\mystery.exe", "Low", ""),
+    ]
+
+    results, summaries = engine.analyze_all(rows)
+    assert len(results) == 6
+    assert len(summaries) == 3
+
+    # SRV-01: 2 Chrome rows deduplicated to 1 + 7-Zip = 2 unique actions, APP_RESTART
+    srv1 = next(s for s in summaries if s.hostname == "SRV-01")
+    assert srv1.total_findings == 3
+    assert srv1.unique_actions_count == 2
+    assert srv1.restart_type == RestartType.APP_RESTART
+    assert "GoogleChromeStandaloneEnterprise64.msi" in srv1.combined_script
+    assert "7-zip.org" in srv1.combined_script
+    assert srv1.actions[0].oneliner.startswith("[Net.ServicePointManager]::SecurityProtocol")
+    assert "\n" not in srv1.actions[0].oneliner
+
+    # SRV-02: KB patch (OS_REBOOT) + stale installer (NONE) -> server requires OS_REBOOT
+    srv2 = next(s for s in summaries if s.hostname == "SRV-02")
+    assert srv2.restart_type == RestartType.OS_REBOOT
+    assert any(r.rule_id == "stale_installer" for r in srv2.findings)
+    assert any(r.rule_id == "windows_kb" and "KB5046615" in r.detected_kbs for r in srv2.findings)
+
+    # SRV-03: Unknown -> fallback manual review
+    srv3 = next(s for s in summaries if s.hostname == "SRV-03")
+    assert srv3.unmatched_findings == 1
+    assert srv3.findings[0].rule_id == "manual_review"
+
+
+def test_full_api_workflow():
+    client = TestClient(app)
+
+    # 1. Download sample Excel
+    sample_res = client.get("/api/sample")
+    assert sample_res.status_code == 200
+    assert len(sample_res.content) > 1000
+
+    # 2. Inspect uploaded Excel
+    inspect_res = client.post(
+        "/api/inspect",
+        files={
+            "file": (
+                "vzor_vulnerability.xlsx",
+                sample_res.content,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            )
+        },
+    )
+    assert inspect_res.status_code == 200
+    inspect_data = inspect_res.json()
+    job_id = inspect_data["job_id"]
+    mapping = inspect_data["suggested_mapping"]
+    assert mapping["hostname"] == "Hostname"
+    assert mapping["problem"] == "Problém"
+    assert mapping["file_path"] == "Umístění souboru"
+
+    # 3. Analyze
+    analyze_res = client.post(
+        "/api/analyze",
+        json={
+            "job_id": job_id,
+            "sheet_name": inspect_data["selected_sheet"],
+            "hostname": mapping["hostname"],
+            "problem": mapping["problem"],
+            "file_path": mapping["file_path"],
+            "severity": mapping["severity"],
+            "cve": mapping["cve"],
+        },
+    )
+    assert analyze_res.status_code == 200
+    data = analyze_res.json()
+    assert data["stats"]["total_servers"] == 4
+    assert data["stats"]["total_findings"] == 13
+    assert data["stats"]["matched_findings"] == 13
+    assert data["stats"]["os_reboot_servers"] == 2  # WIN-WEB-02 (TLS/WinVerifyTrust), WIN-DB-03 (KB/SMBv1)
+
+    # 4. Export formatted Excel and verify sheets
+    excel_res = client.get(f"/api/export/excel/{job_id}")
+    assert excel_res.status_code == 200
+    wb = openpyxl.load_workbook(io.BytesIO(excel_res.content))
+    assert wb.sheetnames == ["Přehled dle serverů", "Detailní mitigace", "Statistika"]
+    assert wb["Přehled dle serverů"].max_row == 5  # header + 4 servers
+    assert wb["Detailní mitigace"].max_row == 14  # header + 13 findings
+
+    # 5. Export ZIP with .ps1 scripts and verify UTF-8 BOM
+    zip_res = client.get(f"/api/export/scripts/{job_id}")
+    assert zip_res.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(zip_res.content), "r") as zf:
+        names = zf.namelist()
+        assert "WIN-APP-01_mitigace.ps1" in names
+        assert "WIN-DB-03_mitigace.ps1" in names
+        assert "README_postup.txt" in names
+        raw_ps1 = zf.read("WIN-APP-01_mitigace.ps1")
+        assert raw_ps1.startswith(b"\xef\xbb\xbf")  # UTF-8 BOM for PowerShell 5.1
+        assert "Start-Transcript" in raw_ps1.decode("utf-8-sig")
+
+    # 6. Verify rules endpoint
+    rules_res = client.get("/api/rules")
+    assert rules_res.status_code == 200
+    assert rules_res.json()["count"] >= 20

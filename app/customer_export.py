@@ -793,11 +793,30 @@ def export_customer_excel(
         )
         installer_link = _extract_installer_link(res) if meta.bucket != "Manual review" else None
 
-        # Map interactive progress from UI checklist if user updated it
+        # Map interactive progress from UI checklist if user updated it (always English)
         srv_prog = progress.get(res.hostname, {})
         ui_status = (srv_prog.get("status") or "").strip()
-        mit_status = None if (not ui_status or ui_status == "Čeká") else ui_status
+        status_en_map = {
+            "": None,
+            "Čeká": None,
+            "Pending": None,
+            "Rozpracováno": "In Progress",
+            "In Progress": "In Progress",
+            "Hotovo": "Completed",
+            "Completed": "Completed",
+            "Čeká na servisní okno": "Waiting for Maintenance Window",
+            "Waiting for Maintenance Window": "Waiting for Maintenance Window",
+            "False Positive / Výjimka": "False Positive / Exception",
+            "False Positive / Exception": "False Positive / Exception",
+        }
+        mit_status = status_en_map.get(ui_status, ui_status or None)
         mit_notes = (srv_prog.get("note") or "").strip() or None
+
+        # Ensure English-only fallback when raw Description/Solution columns are absent
+        if not _raw_lookup(res.raw_data, ["description", "popis"]):
+            desc_val = f"Detected finding: {res.problem}."
+        if not _raw_lookup(res.raw_data, ["solution", "remediation", "řešení"]):
+            sol_val = meta.reason
 
         row_values = [
             meta.bucket,

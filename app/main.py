@@ -308,15 +308,32 @@ async def api_save_progress(job_id: str, payload: ProgressUpdateRequest) -> Dict
     return {"status": "ok", "saved_servers": len(payload.progress)}
 
 
+def _filter_job_data(job: Dict[str, Any], exclude: Optional[str] = None):
+    results = job["results"]
+    summaries = job["summaries"]
+    if not exclude:
+        return results, summaries
+    excluded_ids = {x.strip() for x in exclude.split(",") if x.strip()}
+    if not excluded_ids:
+        return results, summaries
+    filtered_results = [r for r in results if r.rule_id not in excluded_ids]
+    filtered_summaries = engine._build_server_summaries(filtered_results)
+    return filtered_results, filtered_summaries
+
+
 @app.get("/api/export/excel/{job_id}")
-async def api_export_excel(job_id: str) -> Response:
+async def api_export_excel(
+    job_id: str, lang: str = "cs", exclude: Optional[str] = None
+) -> Response:
     job = JOBS.get(job_id)
     if not job or not job.get("results"):
         raise HTTPException(status_code=404, detail="Výsledky analýzy nenalezeny.")
+    results, summaries = _filter_job_data(job, exclude)
     xlsx_bytes = export_excel(
-        job["results"], job["summaries"], progress=job.get("progress") or {}
+        results, summaries, progress=job.get("progress") or {}, lang=lang
     )
-    out_name = f"mitigace_{_safe_filename_stem(job['filename'])}.xlsx"
+    prefix = "mitigation" if lang.lower().startswith("en") else "mitigace"
+    out_name = f"{prefix}_{_safe_filename_stem(job['filename'])}.xlsx"
     return Response(
         content=xlsx_bytes,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -325,12 +342,15 @@ async def api_export_excel(job_id: str) -> Response:
 
 
 @app.get("/api/export/customer/{job_id}")
-async def api_export_customer_excel(job_id: str) -> Response:
+async def api_export_customer_excel(
+    job_id: str, exclude: Optional[str] = None
+) -> Response:
     job = JOBS.get(job_id)
     if not job or not job.get("results"):
         raise HTTPException(status_code=404, detail="Výsledky analýzy nenalezeny.")
+    results, summaries = _filter_job_data(job, exclude)
     xlsx_bytes = export_customer_excel(
-        job["results"], job["summaries"], progress=job.get("progress") or {}
+        results, summaries, progress=job.get("progress") or {}
     )
     out_name = f"customer_report_{_safe_filename_stem(job['filename'])}.xlsx"
     return Response(
@@ -341,12 +361,15 @@ async def api_export_customer_excel(job_id: str) -> Response:
 
 
 @app.get("/api/export/scripts/{job_id}")
-async def api_export_scripts(job_id: str) -> Response:
+async def api_export_scripts(
+    job_id: str, exclude: Optional[str] = None
+) -> Response:
     job = JOBS.get(job_id)
     if not job or not job.get("summaries"):
         raise HTTPException(status_code=404, detail="Výsledky analýzy nenalezeny.")
+    _, summaries = _filter_job_data(job, exclude)
     zip_bytes = export_scripts_zip(
-        job["summaries"], downloader_script=job.get("downloader_script")
+        summaries, downloader_script=job.get("downloader_script")
     )
     out_name = f"mitigace_skripty_{_safe_filename_stem(job['filename'])}.zip"
     return Response(

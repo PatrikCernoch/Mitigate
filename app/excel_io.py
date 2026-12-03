@@ -504,7 +504,15 @@ STATUS_STYLES = {
         PatternFill(start_color="DCFCE7", end_color="DCFCE7", fill_type="solid"),
         Font(name="Calibri", size=10, bold=True, color="166534"),
     ),
+    "Completed": (
+        PatternFill(start_color="DCFCE7", end_color="DCFCE7", fill_type="solid"),
+        Font(name="Calibri", size=10, bold=True, color="166534"),
+    ),
     "Rozpracováno": (
+        PatternFill(start_color="DBEAFE", end_color="DBEAFE", fill_type="solid"),
+        Font(name="Calibri", size=10, bold=True, color="1E40AF"),
+    ),
+    "In Progress": (
         PatternFill(start_color="DBEAFE", end_color="DBEAFE", fill_type="solid"),
         Font(name="Calibri", size=10, bold=True, color="1E40AF"),
     ),
@@ -512,10 +520,44 @@ STATUS_STYLES = {
         PatternFill(start_color="FFEDD5", end_color="FFEDD5", fill_type="solid"),
         Font(name="Calibri", size=10, bold=True, color="9A3412"),
     ),
+    "Waiting for Maintenance Window": (
+        PatternFill(start_color="FFEDD5", end_color="FFEDD5", fill_type="solid"),
+        Font(name="Calibri", size=10, bold=True, color="9A3412"),
+    ),
     "False Positive / Výjimka": (
         PatternFill(start_color="E2E8F0", end_color="E2E8F0", fill_type="solid"),
         Font(name="Calibri", size=10, bold=True, color="334155"),
     ),
+    "False Positive / Exception": (
+        PatternFill(start_color="E2E8F0", end_color="E2E8F0", fill_type="solid"),
+        Font(name="Calibri", size=10, bold=True, color="334155"),
+    ),
+}
+
+RESTART_LABELS_EN = {
+    RestartType.OS_REBOOT: "OS Reboot Required",
+    RestartType.OS_REBOOT_POSSIBLE: "Possible OS Reboot",
+    RestartType.APP_RESTART: "App/Service Restart",
+    RestartType.NONE: "No Restart",
+}
+
+STATUS_TO_EN = {
+    "Čeká": "Pending",
+    "Pending": "Pending",
+    "Rozpracováno": "In Progress",
+    "In Progress": "In Progress",
+    "Hotovo": "Completed",
+    "Completed": "Completed",
+    "Čeká na servisní okno": "Waiting for Maintenance Window",
+    "Waiting for Maintenance Window": "Waiting for Maintenance Window",
+    "False Positive / Výjimka": "False Positive / Exception",
+    "False Positive / Exception": "False Positive / Exception",
+}
+
+CONFIDENCE_TO_EN = {
+    "Vysoká": "High",
+    "Střední": "Medium",
+    "Nízká (manuální kontrola)": "Low (Manual Review)",
 }
 
 
@@ -523,32 +565,52 @@ def export_excel(
     results: List[RemediationResult],
     summaries: List[ServerSummary],
     progress: Optional[Dict[str, Dict[str, object]]] = None,
+    lang: str = "cs",
 ) -> bytes:
     """Generate formatted multi-sheet Excel workbook with server summaries, status/notes, and detailed remediations."""
     progress = progress or {}
+    is_en = (lang or "cs").lower().startswith("en")
     wb = openpyxl.Workbook()
 
-    # Sheet 1: Přehled dle serverů
+    # Sheet 1: Přehled dle serverů / Server Overview
     ws_srv = wb.active
-    ws_srv.title = "Přehled dle serverů"
-    srv_headers = [
-        "Hostname",
-        "Stav",
-        "Poznámka",
-        "Nálezů celkem",
-        "Unikátních akcí",
-        "Kategorie",
-        "Nutnost restartu",
-        "Důvody restartu",
-        "Slovní postup mitigace pro server",
-        "Kompletní PowerShell skript (.ps1)",
-    ]
+    ws_srv.title = "Server Overview" if is_en else "Přehled dle serverů"
+    srv_headers = (
+        [
+            "Hostname",
+            "Status",
+            "Notes",
+            "Total Findings",
+            "Unique Actions",
+            "Categories",
+            "Restart Impact",
+            "Restart Reasons",
+            "Remediation Summary",
+            "Complete PowerShell Script (.ps1)",
+        ]
+        if is_en
+        else [
+            "Hostname",
+            "Stav",
+            "Poznámka",
+            "Nálezů celkem",
+            "Unikátních akcí",
+            "Kategorie",
+            "Nutnost restartu",
+            "Důvody restartu",
+            "Slovní postup mitigace pro server",
+            "Kompletní PowerShell skript (.ps1)",
+        ]
+    )
     ws_srv.append(srv_headers)
 
     for srv in summaries:
         srv_prog = progress.get(srv.hostname, {})
-        status_val = str(srv_prog.get("status") or "Čeká")
+        raw_status = str(srv_prog.get("status") or ("Pending" if is_en else "Čeká"))
+        status_val = STATUS_TO_EN.get(raw_status, raw_status) if is_en else raw_status
         note_val = str(srv_prog.get("note") or "")
+        restart_lbl = RESTART_LABELS_EN[srv.restart_type] if is_en else srv.restart_label
+        no_restart_txt = "No restart required" if is_en else "Bez restartu"
         ws_srv.append(
             [
                 srv.hostname,
@@ -557,8 +619,8 @@ def export_excel(
                 srv.total_findings,
                 srv.unique_actions_count,
                 ", ".join(srv.categories),
-                srv.restart_label,
-                "\n".join(srv.restart_reasons) if srv.restart_reasons else "Bez restartu",
+                restart_lbl,
+                "\n".join(srv.restart_reasons) if srv.restart_reasons else no_restart_txt,
                 srv.action_summary,
                 srv.combined_script,
             ]
@@ -597,38 +659,64 @@ def export_excel(
 
     _style_header_row(ws_srv, [22, 22, 30, 14, 15, 26, 24, 34, 58, 72])
 
-    # Sheet 2: Detailní mitigace (řádek po řádku)
-    ws_det = wb.create_sheet(title="Detailní mitigace")
-    det_headers = [
-        "Řádek",
-        "Hostname",
-        "Stav serveru",
-        "Poznámka",
-        "Problém (vstup)",
-        "Umístění souboru",
-        "Závažnost",
-        "CVE",
-        "KB",
-        "Pravidlo",
-        "Kategorie",
-        "Spolehlivost",
-        "Nutnost restartu",
-        "Detail restartu",
-        "Slovní popis řešení",
-        "One-liner (PowerShell)",
-        "PowerShell skript",
-        "Reference / Odkazy",
-    ]
+    # Sheet 2: Detailní mitigace / Detailed Mitigations
+    ws_det = wb.create_sheet(title="Detailed Mitigations" if is_en else "Detailní mitigace")
+    det_headers = (
+        [
+            "Row",
+            "Hostname",
+            "Server Status",
+            "Notes",
+            "Finding (Input)",
+            "File Path",
+            "Severity",
+            "CVE",
+            "KB",
+            "Matched Rule",
+            "Category",
+            "Confidence",
+            "Restart Impact",
+            "Restart Detail",
+            "Remediation Steps",
+            "One-liner (PowerShell)",
+            "PowerShell Script",
+            "References / Links",
+        ]
+        if is_en
+        else [
+            "Řádek",
+            "Hostname",
+            "Stav serveru",
+            "Poznámka",
+            "Problém (vstup)",
+            "Umístění souboru",
+            "Závažnost",
+            "CVE",
+            "KB",
+            "Pravidlo",
+            "Kategorie",
+            "Spolehlivost",
+            "Nutnost restartu",
+            "Detail restartu",
+            "Slovní popis řešení",
+            "One-liner (PowerShell)",
+            "PowerShell skript",
+            "Reference / Odkazy",
+        ]
+    )
     ws_det.append(det_headers)
 
     for res in results:
         srv_prog = progress.get(res.hostname, {})
-        status_val = str(srv_prog.get("status") or "Čeká")
+        raw_status = str(srv_prog.get("status") or ("Pending" if is_en else "Čeká"))
+        status_val = STATUS_TO_EN.get(raw_status, raw_status) if is_en else raw_status
         note_val = str(srv_prog.get("note") or "")
         steps_text = "\n".join(f"• {s}" for s in res.steps) if res.steps else res.description
         refs_text = "\n".join(
             f"{ref['label']}: {ref['url']}" for ref in (res.references or [])
         )
+        conf_val = CONFIDENCE_TO_EN.get(res.confidence, res.confidence) if is_en else res.confidence
+        restart_lbl = RESTART_LABELS_EN[res.restart_type] if is_en else res.restart_label
         ws_det.append(
             [
                 res.row_number,
@@ -642,8 +730,8 @@ def export_excel(
                 ", ".join(res.detected_kbs),
                 res.rule_name,
                 res.category,
-                res.confidence,
-                res.restart_label,
+                conf_val,
+                restart_lbl,
                 res.restart_detail,
                 steps_text,
                 res.oneliner,
@@ -685,9 +773,9 @@ def export_excel(
 
     _style_header_row(ws_det, [8, 20, 22, 28, 36, 36, 13, 20, 14, 30, 22, 18, 24, 34, 52, 56, 68, 52])
 
-    # Sheet 3: Statistika & Manuální kontrola
-    ws_stat = wb.create_sheet(title="Statistika")
-    ws_stat.append(["Metrika", "Hodnota"])
+    # Sheet 3: Statistika / Statistics
+    ws_stat = wb.create_sheet(title="Statistics" if is_en else "Statistika")
+    ws_stat.append(["Metric", "Value"] if is_en else ["Metrika", "Hodnota"])
     total_servers = len(summaries)
     os_reboots = sum(1 for s in summaries if s.restart_type == RestartType.OS_REBOOT)
     possible_reboots = sum(
@@ -698,16 +786,29 @@ def export_excel(
     matched_rows = sum(1 for r in results if r.matched)
     unmatched_rows = len(results) - matched_rows
 
-    stats_rows = [
-        ("Celkem serverů", total_servers),
-        ("Celkem nálezů (řádků)", len(results)),
-        ("Automaticky rozpoznáno", matched_rows),
-        ("K manuální kontrole", unmatched_rows),
-        ("Servery vyžadující RESTART OS", os_reboots),
-        ("Servery s MOŽNÝM restartem OS", possible_reboots),
-        ("Servery pouze s restartem aplikace/služby", app_restarts),
-        ("Servery bez nutnosti restartu", no_restarts),
-    ]
+    stats_rows = (
+        [
+            ("Total Servers", total_servers),
+            ("Total Findings (Rows)", len(results)),
+            ("Automatically Matched", matched_rows),
+            ("Manual Review Required", unmatched_rows),
+            ("Servers Requiring OS Reboot", os_reboots),
+            ("Servers with Possible OS Reboot", possible_reboots),
+            ("Servers with App/Service Restart Only", app_restarts),
+            ("Servers Requiring No Restart", no_restarts),
+        ]
+        if is_en
+        else [
+            ("Celkem serverů", total_servers),
+            ("Celkem nálezů (řádků)", len(results)),
+            ("Automaticky rozpoznáno", matched_rows),
+            ("K manuální kontrole", unmatched_rows),
+            ("Servery vyžadující RESTART OS", os_reboots),
+            ("Servery s MOŽNÝM restartem OS", possible_reboots),
+            ("Servery pouze s restartem aplikace/služby", app_restarts),
+            ("Servery bez nutnosti restartu", no_restarts),
+        ]
+    )
     for label, val in stats_rows:
         ws_stat.append([label, val])
         r = ws_stat.max_row

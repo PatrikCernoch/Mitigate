@@ -349,12 +349,42 @@ def test_customer_excel_export_exact_format():
     )
     assert ff_row[0] == "Wave 1 - Lightweight application"
     assert ff_row[6] == "UPDATE"
-    assert ff_row[7] == "Hotovo"
+    assert ff_row[7] == "Completed"
     assert ff_row[8] == "Firefox updated"
     assert ff_row[9] == "NO"
     assert ff_row[10] == "YES"
     assert ff_row[15] == "Fjordkraft AS"
     assert ff_row[16] and ff_row[16].startswith("https://")
+
+    # Also verify internal Excel export in English (?lang=en)
+    en_res = client.get(f"/api/export/excel/{job_id}?lang=en")
+    assert en_res.status_code == 200
+    wb_en = openpyxl.load_workbook(io.BytesIO(en_res.content))
+    assert wb_en.sheetnames == ["Server Overview", "Detailed Mitigations", "Statistics"]
+    ws_en_srv = wb_en["Server Overview"]
+    assert [c.value for c in ws_en_srv[1][:3]] == ["Hostname", "Status", "Notes"]
+    fkutv_en_row = next(
+        [ws_en_srv.cell(r, c).value for c in range(1, 4)]
+        for r in range(2, ws_en_srv.max_row + 1)
+        if ws_en_srv.cell(r, 1).value == "FKUTV-NT1"
+    )
+    assert fkutv_en_row[1] == "Completed"
+
+    # Verify exclude query param strips excluded rules from customer export
+    excl_res = client.get(f"/api/export/customer/{job_id}?exclude=firefox,java")
+    assert excl_res.status_code == 200
+    wb_excl = openpyxl.load_workbook(io.BytesIO(excl_res.content))
+    ws_excl_rep = wb_excl["Report"]
+    assert ws_excl_rep.max_row == 5  # 6 original - 2 excluded (Firefox, Java) + 1 header
+
+    # Verify UI serves CZ/EN switcher, Waves, and Vulnerability exclusion filter
+    ui_res = client.get("/")
+    assert ui_res.status_code == 200
+    assert "langBtnEn" in ui_res.text
+    assert "NO_OS_REBOOT" in ui_res.text
+    assert "OS_REBOOT_WAVE" in ui_res.text
+    assert "MANUAL_WAVE" in ui_res.text
+    assert "toggleRuleFilter" in ui_res.text
 
     # 3. Exact Remediation Summary layout (overview + 7 fixed buckets + 18 detail headers)
     ws_sum = wb["Remediation Summary"]

@@ -68,6 +68,145 @@
     .nav-btn:hover { color: var(--text); background: var(--surface); }
     .nav-btn.active { background: var(--surface); color: #fff; border-color: var(--border); }
 
+    /* Language switcher */
+    .lang-switch {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .lang-btn {
+      background: transparent;
+      color: var(--text-muted);
+      border: none;
+      padding: 4px 9px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .lang-btn:hover { color: var(--text); }
+    .lang-btn.active { background: var(--primary); color: #fff; }
+
+    /* Remediation Waves bar */
+    .waves-section { margin-bottom: 16px; }
+    .waves-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+    .waves-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
+    }
+    .wave-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      cursor: pointer;
+      transition: transform 0.12s, border-color 0.15s, background 0.15s;
+      text-align: left;
+    }
+    .wave-card:hover { background: var(--surface-hover); transform: translateY(-1px); }
+    .wave-card.active {
+      background: rgba(59, 130, 246, 0.14);
+      border-color: var(--primary);
+      box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.35);
+    }
+    .wave-card.wave-all { border-left-color: #94a3b8; }
+    .wave-card.wave-noreboot { border-left-color: #22c55e; }
+    .wave-card.wave-reboot { border-left-color: #ef4444; }
+    .wave-card.wave-manual { border-left-color: #f59e0b; }
+    .wave-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
+    .wave-name { font-size: 13.5px; font-weight: 700; color: var(--text); }
+    .wave-count {
+      font-size: 12px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.65);
+      color: var(--text);
+    }
+    .wave-desc { font-size: 11.5px; color: var(--text-muted); line-height: 1.35; }
+
+    /* Vulnerability / Product exclusion filter */
+    .vuln-filter-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+    }
+    .vuln-filter-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .vuln-filter-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text-soft);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .vuln-excluded-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(248, 113, 113, 0.16);
+      color: #fca5a5;
+      border: 1px solid rgba(248, 113, 113, 0.35);
+    }
+    .vuln-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+    .vuln-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid rgba(59, 130, 246, 0.4);
+      background: rgba(59, 130, 246, 0.12);
+      color: #e2e8f0;
+      transition: all 0.12s;
+      user-select: none;
+    }
+    .vuln-chip:hover { background: rgba(59, 130, 246, 0.22); }
+    .vuln-chip .vc-cnt {
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.55);
+      color: #93c5fd;
+    }
+    .vuln-chip.excluded {
+      background: rgba(15, 23, 42, 0.45);
+      border-color: var(--border);
+      color: #64748b;
+      text-decoration: line-through;
+      opacity: 0.72;
+    }
+    .vuln-chip.excluded .vc-cnt { color: #64748b; }
+
     main { max-width: 1180px; margin: 24px auto; padding: 0 20px 64px; }
     .hidden { display: none !important; }
     .muted { color: var(--text-muted); font-size: 13px; }
@@ -572,15 +711,19 @@
     <div class="brand">
       <div class="brand-icon" id="brandLogo" style="cursor:pointer; user-select:none;" title="Mitigace Vulnerabilit">MV</div>
       <div>
-        <h1 id="appTitle">Mitigace Vulnerabilit</h1>
-        <div class="brand-sub">Windows Server • Excel → jasný postup, restarty a PowerShell skripty</div>
+        <h1 id="appTitle" data-i18n="appTitle">Mitigace Vulnerabilit</h1>
+        <div class="brand-sub" data-i18n="appSubtitle">Windows Server • Excel → jasný postup, restarty a PowerShell skripty</div>
       </div>
     </div>
     <div class="nav-right">
       <button class="nav-btn hidden" id="exitMatrixBtn" onclick="toggleMatrixMode()" style="border-color:#22c55e; color:#4ade80;">Exit Matrix</button>
-      <span class="pill-offline" id="offlinePill" style="cursor:pointer; user-select:none;">100 % lokální</span>
-      <button class="nav-btn active" id="tabAnalyzeBtn" onclick="switchTab('analyze')">Analýza</button>
-      <button class="nav-btn" id="tabRulesBtn" onclick="switchTab('rules')">Pravidla</button>
+      <span class="pill-offline" id="offlinePill" style="cursor:pointer; user-select:none;" data-i18n="localPill">100 % lokální</span>
+      <div class="lang-switch" role="group" aria-label="Language">
+        <button class="lang-btn active" id="langBtnCs" onclick="setLang('cs')">CZ</button>
+        <button class="lang-btn" id="langBtnEn" onclick="setLang('en')">EN</button>
+      </div>
+      <button class="nav-btn active" id="tabAnalyzeBtn" onclick="switchTab('analyze')" data-i18n="navAnalyze">Analýza</button>
+      <button class="nav-btn" id="tabRulesBtn" onclick="switchTab('rules')" data-i18n="navRules">Pravidla</button>
     </div>
   </header>
 
@@ -590,27 +733,27 @@
     <!-- TAB 1: ANALYZE -->
     <section id="sectionAnalyze">
       <div class="stepper">
-        <div class="step-item active" id="pillStep1"><span class="step-num">1</span> Nahrát Excel</div>
+        <div class="step-item active" id="pillStep1"><span class="step-num">1</span> <span data-i18n="step1">Nahrát Excel</span></div>
         <span class="step-sep">→</span>
-        <div class="step-item" id="pillStep2"><span class="step-num">2</span> Kontrola sloupců</div>
+        <div class="step-item" id="pillStep2"><span class="step-num">2</span> <span data-i18n="step2">Kontrola sloupců</span></div>
         <span class="step-sep">→</span>
-        <div class="step-item" id="pillStep3"><span class="step-num">3</span> Řešení a export</div>
+        <div class="step-item" id="pillStep3"><span class="step-num">3</span> <span data-i18n="step3">Řešení a export</span></div>
       </div>
 
       <!-- STEP 1: Upload -->
       <div class="card" id="stepUpload">
-        <h2>Nahraj Excel report ze skeneru</h2>
-        <p class="muted">Podporováno <code>.xlsx</code>, <code>.xlsm</code> a <code>.csv</code>. Vše se zpracovává jen u tebe v počítači.</p>
+        <h2 data-i18n="uploadTitle">Nahraj Excel report ze skeneru</h2>
+        <p class="muted" data-i18n="uploadSub">Podporováno <code>.xlsx</code>, <code>.xlsm</code> a <code>.csv</code>. Vše se zpracovává jen u tebe v počítači.</p>
 
         <div class="dropzone" id="dropzone">
-          <div class="dropzone-title">Přetáhni sem Excel soubor nebo klikni pro výběr</div>
-          <div class="muted">Hostname, problém a cesta k souboru se rozpoznají automaticky</div>
+          <div class="dropzone-title" data-i18n="dropTitle">Přetáhni sem Excel soubor nebo klikni pro výběr</div>
+          <div class="muted" data-i18n="dropSub">Hostname, problém a cesta k souboru se rozpoznají automaticky</div>
           <input type="file" id="fileInput" accept=".xlsx,.xlsm,.csv" class="hidden" />
         </div>
 
         <div class="btn-row" style="margin-top: 16px;">
-          <button class="btn btn-secondary" onclick="loadSampleDirectly()">Vyzkoušet rovnou na vzorovém Excelu</button>
-          <a href="/api/sample" class="btn btn-ghost">Stáhnout vzorový .xlsx</a>
+          <button class="btn btn-secondary" onclick="loadSampleDirectly()" data-i18n="trySampleBtn">Vyzkoušet rovnou na vzorovém Excelu</button>
+          <a href="/api/sample" class="btn btn-ghost" data-i18n="downloadSampleBtn">Stáhnout vzorový .xlsx</a>
         </div>
       </div>
 
@@ -618,36 +761,36 @@
       <div class="card hidden" id="stepMapping">
         <div class="toolbar" style="margin-bottom: 8px;">
           <div>
-            <h2>Zkontroluj namapované sloupce</h2>
+            <h2 data-i18n="mapTitle">Zkontroluj namapované sloupce</h2>
             <div class="muted" id="fileMeta"></div>
           </div>
-          <button class="btn btn-ghost btn-sm" onclick="resetWorkflow()">Vybrat jiný soubor</button>
+          <button class="btn btn-ghost btn-sm" onclick="resetWorkflow()" data-i18n="pickOtherBtn">Vybrat jiný soubor</button>
         </div>
 
         <div class="grid-3">
           <div class="field hidden" id="sheetField">
-            <label for="sheetSelect">List v Excelu</label>
+            <label for="sheetSelect" data-i18n="lblSheet">List v Excelu</label>
             <select id="sheetSelect" onchange="onSheetChange()"></select>
           </div>
           <div class="field">
-            <label for="mapHostname">Hostname / Server *</label>
+            <label for="mapHostname" data-i18n="lblHost">Hostname / Server *</label>
             <select id="mapHostname"></select>
           </div>
           <div class="field">
-            <label for="mapProblem">Problém / Vulnerabilita *</label>
+            <label for="mapProblem" data-i18n="lblProblem">Problém / Vulnerabilita *</label>
             <select id="mapProblem"></select>
           </div>
           <div class="field">
-            <label for="mapFilePath">Umístění souboru</label>
+            <label for="mapFilePath" data-i18n="lblFilePath">Umístění souboru</label>
             <select id="mapFilePath"></select>
           </div>
         </div>
 
         <details class="optional-box">
-          <summary>Volitelné sloupce (Závažnost, CVE/KB, Poznámka)</summary>
+          <summary data-i18n="optColsSummary">Volitelné sloupce (Závažnost, CVE/KB, Poznámka)</summary>
           <div class="grid-3" style="margin-bottom: 4px;">
             <div class="field">
-              <label for="mapSeverity">Závažnost</label>
+              <label for="mapSeverity" data-i18n="lblSeverity">Závažnost</label>
               <select id="mapSeverity"></select>
             </div>
             <div class="field">
@@ -655,17 +798,17 @@
               <select id="mapCve"></select>
             </div>
             <div class="field">
-              <label for="mapExtra">Poznámka / Verze</label>
+              <label for="mapExtra" data-i18n="lblExtra">Poznámka / Verze</label>
               <select id="mapExtra"></select>
             </div>
           </div>
         </details>
 
-        <div class="muted" style="margin-bottom: 6px; font-weight: 600;">Náhled dat (prvních 5 řádků):</div>
+        <div class="muted" style="margin-bottom: 6px; font-weight: 600;" data-i18n="previewLabel">Náhled dat (prvních 5 řádků):</div>
         <div class="table-wrap" id="previewWrap"></div>
 
         <div class="btn-row" style="margin-top: 18px;">
-          <button class="btn btn-primary" id="analyzeBtn" onclick="runAnalysis()">Vygenerovat řešení a skripty</button>
+          <button class="btn btn-primary" id="analyzeBtn" onclick="runAnalysis()" data-i18n="analyzeBtn">Vygenerovat řešení a skripty</button>
         </div>
       </div>
 
@@ -673,14 +816,14 @@
       <div class="hidden" id="stepResults">
         <div class="toolbar">
           <div>
-            <h2 style="margin:0; font-size:20px;">Plán mitigací</h2>
+            <h2 style="margin:0; font-size:20px;" data-i18n="planTitle">Plán mitigací</h2>
             <div class="muted" id="resultSubtitle"></div>
           </div>
           <div class="btn-row">
-            <a id="downloadCustomerBtn" class="btn btn-success" href="#" title="3 listy: Report, Remediation Summary, Product Breakdown">Výstup pro zákazníka (.xlsx)</a>
-            <a id="downloadExcelBtn" class="btn btn-ghost" href="#" title="Interní přehled v češtině (Přehled serverů, Akce, Nálezy)">Interní Excel (.xlsx)</a>
-            <a id="downloadZipBtn" class="btn btn-primary" href="#">Stáhnout skripty (.zip)</a>
-            <button class="btn btn-ghost" onclick="resetWorkflow()">Nový soubor</button>
+            <a id="downloadCustomerBtn" class="btn btn-success" href="#" title="3 sheets: Report, Remediation Summary, Product Breakdown (EN)" data-i18n="btnCustomerExcel">Výstup pro zákazníka (EN .xlsx)</a>
+            <a id="downloadExcelBtn" class="btn btn-ghost" href="#" title="Server Overview, Detailed Mitigations, Statistics" data-i18n="btnInternalExcel">Interní Excel (.xlsx)</a>
+            <a id="downloadZipBtn" class="btn btn-primary" href="#" data-i18n="btnDownloadZip">Stáhnout skripty (.zip)</a>
+            <button class="btn btn-ghost" onclick="resetWorkflow()" data-i18n="btnNewFile">Nový soubor</button>
           </div>
         </div>
 
@@ -692,38 +835,59 @@
             <div class="offline-controls">
               <label class="toggle-label">
                 <input type="checkbox" id="offlineToggle" onchange="onOfflineToggleChange()" />
-                <span>Offline / DMZ režim (servery bez internetu)</span>
+                <span data-i18n="offlineToggleLabel">Offline / DMZ režim (servery bez internetu)</span>
               </label>
               <input type="text" id="offlineShareInput" value="\\fileserver\mitigace" placeholder="\\fileserver\mitigace" style="width: 240px; padding: 6px 10px; font-size: 12.5px;" class="hidden" />
-              <button class="btn btn-primary btn-sm hidden" id="applyOfflineBtn" onclick="runAnalysis(true)">Přegenerovat skripty</button>
+              <button class="btn btn-primary btn-sm hidden" id="applyOfflineBtn" onclick="runAnalysis(true)" data-i18n="btnRegenScripts">Přegenerovat skripty</button>
             </div>
             <div id="offlineDownloadWrap" class="hidden">
-              <a id="downloadPackagesBtn" class="btn btn-secondary btn-sm" href="#" style="border-color: rgba(245, 158, 11, 0.5); color: #fde68a;">Stáhnout 00_download_packages.ps1</a>
+              <a id="downloadPackagesBtn" class="btn btn-secondary btn-sm" href="#" style="border-color: rgba(245, 158, 11, 0.5); color: #fde68a;" data-i18n="btnDownloadPkgs">Stáhnout 00_download_packages.ps1</a>
             </div>
           </div>
           <div id="offlinePackagesInfo" class="hidden" style="margin-top:8px;">
-            <div class="muted" style="font-size:12px;">
+            <div class="muted" style="font-size:12px;" id="offlineStepsHint">
               1) Spusť <code class="hl-cmd">00_download_packages.ps1</code> na PC s internetem → 2) Zkopíruj stažené soubory do <code class="hl-path" id="offlineShareEcho"></code> → 3) Spusť serverové skripty (už bez internetu).
             </div>
             <div class="pkg-chips" id="offlinePkgChips"></div>
           </div>
         </div>
 
+        <!-- Remediation Waves selector -->
+        <div class="waves-section" id="wavesSection">
+          <div class="waves-title" data-i18n="wavesTitle">Rozložení na vlny mitigací</div>
+          <div class="waves-grid" id="wavesGrid"></div>
+        </div>
+
+        <!-- Vulnerability / Product exclusion filter -->
+        <div class="vuln-filter-panel" id="vulnFilterPanel">
+          <div class="vuln-filter-head">
+            <div class="vuln-filter-title">
+              <span data-i18n="vulnFilterTitle">Filtr vulnerabilit (kliknutím vyškrtneš věci, které se nedělají)</span>
+              <span id="vulnExcludedBadge" class="vuln-excluded-badge hidden"></span>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-ghost btn-sm" onclick="selectAllRules()" data-i18n="btnSelectAll">Vybrat vše</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="deselectAllRules()" data-i18n="btnDeselectAll">Zrušit vše</button>
+            </div>
+          </div>
+          <div class="vuln-chips" id="vulnChips"></div>
+        </div>
+
         <div class="stats-grid" id="statsGrid"></div>
 
         <div class="toolbar">
           <div class="btn-row">
-            <button class="nav-btn active" id="viewServersBtn" onclick="switchResultView('servers')">Podle serverů</button>
-            <button class="nav-btn" id="viewTableBtn" onclick="switchResultView('table')">Všechny řádky</button>
+            <button class="nav-btn active" id="viewServersBtn" onclick="switchResultView('servers')" data-i18n="viewByServers">Podle serverů</button>
+            <button class="nav-btn" id="viewTableBtn" onclick="switchResultView('table')" data-i18n="viewAllRows">Všechny řádky</button>
           </div>
           <div class="btn-row">
             <input type="text" id="searchInput" placeholder="Hledat server, aplikaci, CVE..." style="width: 240px;" oninput="renderResults()" />
-            <select id="restartFilter" style="width: 205px;" onchange="renderResults()">
-              <option value="ALL">Všechny typy restartu</option>
-              <option value="OS_REBOOT">Restart OS nutný</option>
-              <option value="OS_REBOOT_POSSIBLE">Možný restart OS</option>
-              <option value="APP_RESTART">Restart aplikace / služby</option>
-              <option value="NONE">Bez restartu</option>
+            <select id="restartFilter" style="width: 205px;" onchange="onRestartFilterChange()">
+              <option value="ALL" data-i18n="optAllRestarts">Všechny typy restartu</option>
+              <option value="OS_REBOOT" data-i18n="optOsReboot">Restart OS nutný</option>
+              <option value="OS_REBOOT_POSSIBLE" data-i18n="optOsRebootPoss">Možný restart OS</option>
+              <option value="APP_RESTART" data-i18n="optAppRestart">Restart aplikace / služby</option>
+              <option value="NONE" data-i18n="optNoRestart">Bez restartu</option>
             </select>
           </div>
         </div>
@@ -736,65 +900,65 @@
     <!-- TAB 2: RULES -->
     <section id="sectionRules" class="hidden">
       <div class="card">
-        <h2>Přidat vlastní pravidlo</h2>
-        <p class="muted">Uloží se lokálně do <code>app/custom_rules.json</code> a ihned se použije při další analýze.</p>
+        <h2 data-i18n="addRuleTitle">Přidat vlastní pravidlo</h2>
+        <p class="muted" data-i18n="addRuleSub">Uloží se lokálně do <code>app/custom_rules.json</code> a ihned se použije při další analýze.</p>
         <div class="grid-3">
           <div class="field">
-            <label for="ruleId">ID pravidla</label>
+            <label for="ruleId" data-i18n="lblRuleId">ID pravidla</label>
             <input type="text" id="ruleId" placeholder="firemni_agent" />
           </div>
           <div class="field">
-            <label for="ruleName">Název (co se zobrazí v postupu)</label>
+            <label for="ruleName" data-i18n="lblRuleName">Název (co se zobrazí v postupu)</label>
             <input type="text" id="ruleName" placeholder="Firemní Agent – aktualizace" />
           </div>
           <div class="field">
-            <label for="ruleRestart">Nutnost restartu</label>
+            <label for="ruleRestart" data-i18n="lblRuleRestart">Nutnost restartu</label>
             <select id="ruleRestart">
-              <option value="APP_RESTART">Restart aplikace / služby</option>
-              <option value="OS_REBOOT">Restart OS nutný</option>
-              <option value="OS_REBOOT_POSSIBLE">Možný restart OS</option>
-              <option value="NONE">Bez restartu</option>
+              <option value="APP_RESTART" data-i18n="optAppRestart">Restart aplikace / služby</option>
+              <option value="OS_REBOOT" data-i18n="optOsReboot">Restart OS nutný</option>
+              <option value="OS_REBOOT_POSSIBLE" data-i18n="optOsRebootPoss">Možný restart OS</option>
+              <option value="NONE" data-i18n="optNoRestart">Bez restartu</option>
             </select>
           </div>
         </div>
         <div class="grid-3">
           <div class="field">
-            <label for="ruleKeywords">Klíčová slova v problému (oddělená čárkou)</label>
+            <label for="ruleKeywords" data-i18n="lblRuleKeywords">Klíčová slova v problému (oddělená čárkou)</label>
             <input type="text" id="ruleKeywords" placeholder="myagent, agent\s*service" />
           </div>
           <div class="field">
-            <label for="rulePaths">Cesta souboru (volitelné, oddělené čárkou)</label>
+            <label for="rulePaths" data-i18n="lblRulePaths">Cesta souboru (volitelné, oddělené čárkou)</label>
             <input type="text" id="rulePaths" placeholder="\\MyAgent\\, agent\.exe" />
           </div>
           <div class="field">
-            <label for="ruleCategory">Kategorie</label>
+            <label for="ruleCategory" data-i18n="lblRuleCategory">Kategorie</label>
             <select id="ruleCategory">
-              <option value="Aplikace">Aplikace</option>
-              <option value="Prohlížeč">Prohlížeč</option>
+              <option value="Aplikace">Aplikace / Application</option>
+              <option value="Prohlížeč">Prohlížeč / Browser</option>
               <option value="Runtime">Runtime</option>
               <option value="Windows OS">Windows OS</option>
               <option value="Windows Hardening">Windows Hardening</option>
-              <option value="Úklid">Úklid</option>
+              <option value="Úklid">Úklid / Hygiene</option>
             </select>
           </div>
         </div>
         <div class="field" style="margin-bottom:10px;">
-          <label for="ruleRestartDetail">Krátká poznámka k restartu</label>
+          <label for="ruleRestartDetail" data-i18n="lblRuleRestartDetail">Krátká poznámka k restartu</label>
           <input type="text" id="ruleRestartDetail" placeholder="Stačí restart služby MyAgent. Restart OS není nutný." />
         </div>
         <div class="field" style="margin-bottom:10px;">
-          <label for="ruleDesc">Stručný postup</label>
+          <label for="ruleDesc" data-i18n="lblRuleDesc">Stručný postup</label>
           <textarea id="ruleDesc" rows="2" placeholder="Aktualizuj aplikaci z MSI balíčku a restartuj službu."></textarea>
         </div>
         <div class="field" style="margin-bottom:14px;">
-          <label for="ruleScript">PowerShell skript</label>
+          <label for="ruleScript" data-i18n="lblRuleScript">PowerShell skript</label>
           <textarea id="ruleScript" rows="4" placeholder="# PowerShell příkazy..."></textarea>
         </div>
-        <button class="btn btn-primary" onclick="saveCustomRule()">Uložit pravidlo</button>
+        <button class="btn btn-primary" onclick="saveCustomRule()" data-i18n="btnSaveRule">Uložit pravidlo</button>
       </div>
 
       <div class="card">
-        <h2>Katalog pravidel (<span id="rulesCount">0</span>)</h2>
+        <h2><span data-i18n="rulesCatalogTitle">Katalog pravidel</span> (<span id="rulesCount">0</span>)</h2>
         <div class="table-wrap" id="rulesTableWrap"></div>
       </div>
     </section>
@@ -820,11 +984,538 @@
     let currentJobId = null;
     let analysisData = null;
     let currentResultView = 'servers';
+    let currentWave = 'ALL'; // 'ALL' | 'NO_OS_REBOOT' | 'OS_REBOOT_WAVE' | 'MANUAL_WAVE'
+    let currentLang = localStorage.getItem('mitigace_lang') || 'cs';
+    const excludedRules = new Set();
     const openServers = new Set();
     const openActionScripts = new Set();
     const serverInnerTabs = {};
     let progressState = {};
     let progressSyncTimer = null;
+
+    const I18N = {
+      cs: {
+        pageTitle: 'Mitigace Vulnerabilit – Windows Server',
+        appTitle: 'Mitigace Vulnerabilit',
+        appSubtitle: 'Windows Server • Excel → jasný postup, restarty a PowerShell skripty',
+        localPill: '100 % lokální',
+        navAnalyze: 'Analýza',
+        navRules: 'Pravidla',
+        step1: 'Nahrát Excel',
+        step2: 'Kontrola sloupců',
+        step3: 'Řešení a export',
+        uploadTitle: 'Nahraj Excel report ze skeneru',
+        uploadSub: 'Podporováno <code>.xlsx</code>, <code>.xlsm</code> a <code>.csv</code>. Vše se zpracovává jen u tebe v počítači.',
+        dropTitle: 'Přetáhni sem Excel soubor nebo klikni pro výběr',
+        dropSub: 'Hostname, problém a cesta k souboru se rozpoznají automaticky',
+        trySampleBtn: 'Vyzkoušet rovnou na vzorovém Excelu',
+        downloadSampleBtn: 'Stáhnout vzorový .xlsx',
+        mapTitle: 'Zkontroluj namapované sloupce',
+        pickOtherBtn: 'Vybrat jiný soubor',
+        lblSheet: 'List v Excelu',
+        lblHost: 'Hostname / Server *',
+        lblProblem: 'Problém / Vulnerabilita *',
+        lblFilePath: 'Umístění souboru',
+        optColsSummary: 'Volitelné sloupce (Závažnost, CVE/KB, Poznámka)',
+        lblSeverity: 'Závažnost',
+        lblExtra: 'Poznámka / Verze',
+        previewLabel: 'Náhled dat (prvních 5 řádků):',
+        analyzeBtn: 'Vygenerovat řešení a skripty',
+        analyzingBtn: 'Analyzuji...',
+        planTitle: 'Plán mitigací',
+        btnCustomerExcel: 'Výstup pro zákazníka (EN .xlsx)',
+        btnInternalExcel: 'Interní Excel (.xlsx)',
+        btnDownloadZip: 'Stáhnout skripty (.zip)',
+        btnNewFile: 'Nový soubor',
+        offlineToggleLabel: 'Offline / DMZ režim (servery bez internetu)',
+        btnRegenScripts: 'Přegenerovat skripty',
+        btnDownloadPkgs: 'Stáhnout 00_download_packages.ps1',
+        wavesTitle: 'Rozložení na vlny mitigací',
+        vulnFilterTitle: 'Filtr vulnerabilit (kliknutím vyškrtneš věci, které se nedělají)',
+        btnSelectAll: 'Vybrat vše',
+        btnDeselectAll: 'Zrušit vše',
+        excludedWord: 'Skryto',
+        manualReviewChip: 'Manuální kontrola',
+        waveAllName: 'Všechny servery',
+        waveAllDesc: 'Kompletní seznam bez rozdělení na vlny',
+        waveNoRebootName: 'Vlna 1: Bez restartu OS',
+        waveNoRebootDesc: 'Lze mitigovat ihned bez restartu Windows serveru',
+        waveRebootName: 'Vlna 2: Restart OS',
+        waveRebootDesc: 'Vyžaduje nebo může vyžadovat restart OS (servisní okno)',
+        waveManualName: 'Vlna 3: Manuální inspekce',
+        waveManualDesc: 'Servery s nálezy vyžadujícími ruční kontrolu',
+        serversWord: 'serverů',
+        findingsWord: 'nálezů',
+        viewByServers: 'Podle serverů',
+        viewAllRows: 'Všechny řádky',
+        searchPlaceholder: 'Hledat server, aplikaci, CVE...',
+        optAllRestarts: 'Všechny typy restartu',
+        optOsReboot: 'Restart OS nutný',
+        optOsRebootPoss: 'Možný restart OS',
+        optAppRestart: 'Restart aplikace / služby',
+        optNoRestart: 'Bez restartu',
+        statTotal: 'Serverů celkem',
+        statOsReboot: 'Nutný restart OS',
+        statOsRebootSub: 'plánovat servisní okno',
+        statOsPoss: 'Možný restart OS',
+        statOsPossSub: 'dle zamčených DLL / služeb',
+        statAppRestart: 'Jen restart aplikace',
+        statAppRestartSub: 'bez restartu serveru',
+        manualCountNote: 'k ruční kontrole',
+        allMatchedNote: 'vše rozpoznáno automaticky',
+        noServersMatch: 'Žádné servery neodpovídají zvolené vlně nebo filtru.',
+        statusLabel: 'Stav:',
+        notePlaceholder: 'Poznámka do Excelu (např. Servisní okno 15.12. 22:00 / False Positive)...',
+        tabSteps: 'Postup krok za krokem',
+        tabScript: 'PowerShell skript (.ps1)',
+        tabRows: 'Řádky z Excelu',
+        doneSuffix: 'hotovo',
+        downloadPs1: 'Stáhnout .ps1',
+        copyOneliner: 'Kopírovat one-liner',
+        showFullScript: 'Plný skript',
+        hideFullScript: 'Skrýt plný skript',
+        copyPs1: 'Kopírovat .ps1',
+        copyFullScript: 'Kopírovat celý skript',
+        fixesFindings: 'řeší',
+        refsLabel: 'Reference:',
+        whatScriptDoes: 'Co skript provede:',
+        scriptOverviewTitle: 'Co tento kompletní skript provede pro',
+        scriptRunTitle: 'Spuštění',
+        scriptRunVal: 'PowerShell jako Administrátor (5.1 / 7+)',
+        scriptLogTitle: 'Logování',
+        scriptLogVal: 'Ukládá log do',
+        scriptRestartTitle: 'Restart',
+        scriptOrderLabel: 'Pořadí akcí ve skriptu (deduplikováno):',
+        rebootFactYes: 'Skript server sám nerestartuje (/norestart), ale po dokončení je nutný ruční restart OS.',
+        rebootFactPoss: 'Skript server sám nerestartuje; po dokončení ověř, zda nevyžaduje restart OS.',
+        rebootFactNo: 'Restart serveru není nutný (skript jen restartuje dotčené aplikace/služby).',
+        colRow: 'Řádek',
+        colProblem: 'Problém z Excelu',
+        colPath: 'Cesta souboru',
+        colServer: 'Server',
+        colProblemPath: 'Problém & cesta',
+        colWhatToDo: 'Co udělat',
+        colScript: 'Skript',
+        addRuleTitle: 'Přidat vlastní pravidlo',
+        addRuleSub: 'Uloží se lokálně do <code>app/custom_rules.json</code> a ihned se použije při další analýze.',
+        lblRuleId: 'ID pravidla',
+        lblRuleName: 'Název (co se zobrazí v postupu)',
+        lblRuleRestart: 'Nutnost restartu',
+        lblRuleKeywords: 'Klíčová slova v problému (oddělená čárkou)',
+        lblRulePaths: 'Cesta souboru (volitelné, oddělené čárkou)',
+        lblRuleCategory: 'Kategorie',
+        lblRuleRestartDetail: 'Krátká poznámka k restartu',
+        lblRuleDesc: 'Stručný postup',
+        lblRuleScript: 'PowerShell skript',
+        btnSaveRule: 'Uložit pravidlo',
+        rulesCatalogTitle: 'Katalog pravidel',
+        cleanupTitle: 'Automatické vyčištění dat:',
+        offlineStepsHtml: '1) Spusť <code class="hl-cmd">00_download_packages.ps1</code> na PC s internetem → 2) Zkopíruj stažené soubory do <code class="hl-path" id="offlineShareEcho"></code> → 3) Spusť serverové skripty (už bez internetu).',
+      },
+      en: {
+        pageTitle: 'Vulnerability Mitigation – Windows Server',
+        appTitle: 'Vulnerability Mitigation',
+        appSubtitle: 'Windows Server • Excel → clear remediation steps, reboot impact & PowerShell scripts',
+        localPill: '100% Local',
+        navAnalyze: 'Analysis',
+        navRules: 'Rules',
+        step1: 'Upload Excel',
+        step2: 'Column Mapping',
+        step3: 'Plan & Export',
+        uploadTitle: 'Upload scanner Excel / CSV report',
+        uploadSub: 'Supports <code>.xlsx</code>, <code>.xlsm</code> and <code>.csv</code>. Everything is processed locally on your machine.',
+        dropTitle: 'Drag & drop an Excel file here or click to browse',
+        dropSub: 'Hostname, finding, and file path columns are auto-detected',
+        trySampleBtn: 'Try immediately with sample Excel',
+        downloadSampleBtn: 'Download sample .xlsx',
+        mapTitle: 'Verify mapped columns',
+        pickOtherBtn: 'Choose another file',
+        lblSheet: 'Excel Sheet',
+        lblHost: 'Hostname / Server *',
+        lblProblem: 'Finding / Vulnerability *',
+        lblFilePath: 'File Path / Plugin Output',
+        optColsSummary: 'Optional columns (Severity, CVE/KB, Notes)',
+        lblSeverity: 'Severity',
+        lblExtra: 'Notes / Version',
+        previewLabel: 'Data preview (first 5 rows):',
+        analyzeBtn: 'Generate remediation plan & scripts',
+        analyzingBtn: 'Analyzing...',
+        planTitle: 'Remediation Plan',
+        btnCustomerExcel: 'Customer Report (EN .xlsx)',
+        btnInternalExcel: 'Internal Excel (.xlsx)',
+        btnDownloadZip: 'Download Scripts (.zip)',
+        btnNewFile: 'New File',
+        offlineToggleLabel: 'Offline / DMZ mode (air-gapped servers)',
+        btnRegenScripts: 'Regenerate Scripts',
+        btnDownloadPkgs: 'Download 00_download_packages.ps1',
+        wavesTitle: 'Remediation Waves',
+        vulnFilterTitle: 'Vulnerability Filter (click to exclude items not in scope, e.g. Python)',
+        btnSelectAll: 'Select All',
+        btnDeselectAll: 'Deselect All',
+        excludedWord: 'Excluded',
+        manualReviewChip: 'Manual Review',
+        waveAllName: 'All Servers',
+        waveAllDesc: 'Complete server list across all waves',
+        waveNoRebootName: 'Wave 1: No OS Reboot',
+        waveNoRebootDesc: 'Can be remediated immediately without rebooting Windows',
+        waveRebootName: 'Wave 2: OS Reboot',
+        waveRebootDesc: 'Requires or may require an OS reboot (maintenance window)',
+        waveManualName: 'Wave 3: Manual Inspection',
+        waveManualDesc: 'Servers with findings requiring manual review',
+        serversWord: 'servers',
+        findingsWord: 'findings',
+        viewByServers: 'By Server',
+        viewAllRows: 'All Findings',
+        searchPlaceholder: 'Search server, app, CVE...',
+        optAllRestarts: 'All restart types',
+        optOsReboot: 'OS Reboot Required',
+        optOsRebootPoss: 'Possible OS Reboot',
+        optAppRestart: 'App/Service Restart',
+        optNoRestart: 'No Restart',
+        statTotal: 'Total Servers',
+        statOsReboot: 'OS Reboot Required',
+        statOsRebootSub: 'plan maintenance window',
+        statOsPoss: 'Possible OS Reboot',
+        statOsPossSub: 'depends on locked DLLs/services',
+        statAppRestart: 'App Restart Only',
+        statAppRestartSub: 'no OS reboot needed',
+        manualCountNote: 'for manual review',
+        allMatchedNote: 'all auto-matched',
+        noServersMatch: 'No servers match the selected wave or filter.',
+        statusLabel: 'Status:',
+        notePlaceholder: 'Excel notes (e.g. Maintenance window Dec 15 22:00 / False Positive)...',
+        tabSteps: 'Step-by-step Plan',
+        tabScript: 'PowerShell Script (.ps1)',
+        tabRows: 'Source Rows',
+        doneSuffix: 'done',
+        downloadPs1: 'Download .ps1',
+        copyOneliner: 'Copy one-liner',
+        showFullScript: 'Full script',
+        hideFullScript: 'Hide script',
+        copyPs1: 'Copy .ps1',
+        copyFullScript: 'Copy full script',
+        fixesFindings: 'fixes',
+        refsLabel: 'References:',
+        whatScriptDoes: 'What this script does:',
+        scriptOverviewTitle: 'What this combined script does for',
+        scriptRunTitle: 'Execution',
+        scriptRunVal: 'PowerShell as Administrator (5.1 / 7+)',
+        scriptLogTitle: 'Logging',
+        scriptLogVal: 'Saves transcript to',
+        scriptRestartTitle: 'Reboot',
+        scriptOrderLabel: 'Action execution order (deduplicated):',
+        rebootFactYes: 'Script does not reboot automatically (/norestart); manual OS reboot is required afterwards.',
+        rebootFactPoss: 'Script does not reboot automatically; verify if an OS reboot is pending afterwards.',
+        rebootFactNo: 'No OS reboot required (only affected apps/services are restarted).',
+        colRow: 'Row',
+        colProblem: 'Source Finding',
+        colPath: 'File Path',
+        colServer: 'Server',
+        colProblemPath: 'Finding & Path',
+        colWhatToDo: 'Action',
+        colScript: 'Script',
+        addRuleTitle: 'Add Custom Rule',
+        addRuleSub: 'Saved locally to <code>app/custom_rules.json</code> and applied immediately on next analysis.',
+        lblRuleId: 'Rule ID',
+        lblRuleName: 'Name (shown in remediation plan)',
+        lblRuleRestart: 'Restart Impact',
+        lblRuleKeywords: 'Problem keywords (comma-separated)',
+        lblRulePaths: 'File path patterns (optional, comma-separated)',
+        lblRuleCategory: 'Category',
+        lblRuleRestartDetail: 'Short restart note',
+        lblRuleDesc: 'Short remediation steps',
+        lblRuleScript: 'PowerShell script',
+        btnSaveRule: 'Save Rule',
+        rulesCatalogTitle: 'Rules Catalog',
+        cleanupTitle: 'Automatic data cleanup:',
+        offlineStepsHtml: '1) Run <code class="hl-cmd">00_download_packages.ps1</code> on an internet-connected PC → 2) Copy downloaded files to <code class="hl-path" id="offlineShareEcho"></code> → 3) Run server scripts offline.',
+      }
+    };
+
+    const STATUS_LABELS_EN = {
+      'Čeká': 'Pending',
+      'Rozpracováno': 'In Progress',
+      'Hotovo': 'Completed',
+      'Čeká na servisní okno': 'Waiting for Maintenance Window',
+      'False Positive / Výjimka': 'False Positive / Exception',
+    };
+
+    function t(key) {
+      return (I18N[currentLang] && I18N[currentLang][key]) || I18N.cs[key] || key;
+    }
+
+    function restartLabelLoc(restartType, fallbackCs) {
+      if (currentLang !== 'en') return fallbackCs;
+      const map = {
+        OS_REBOOT: 'OS Reboot Required',
+        OS_REBOOT_POSSIBLE: 'Possible OS Reboot',
+        APP_RESTART: 'App/Service Restart',
+        NONE: 'No Restart',
+      };
+      return map[restartType] || fallbackCs;
+    }
+
+    function statusLabelLoc(val) {
+      return currentLang === 'en' ? (STATUS_LABELS_EN[val] || val) : val;
+    }
+
+    function setLang(lang) {
+      currentLang = lang === 'en' ? 'en' : 'cs';
+      try { localStorage.setItem('mitigace_lang', currentLang); } catch (_) {}
+      applyLanguage();
+    }
+
+    function applyLanguage() {
+      document.documentElement.lang = currentLang;
+      document.title = t('pageTitle');
+      const csBtn = document.getElementById('langBtnCs');
+      const enBtn = document.getElementById('langBtnEn');
+      if (csBtn) csBtn.classList.toggle('active', currentLang === 'cs');
+      if (enBtn) enBtn.classList.toggle('active', currentLang === 'en');
+
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        const val = t(key);
+        if (val.includes('<code')) el.innerHTML = val;
+        else el.textContent = val;
+      });
+      const searchEl = document.getElementById('searchInput');
+      if (searchEl) searchEl.placeholder = t('searchPlaceholder');
+
+      const offlineHint = document.getElementById('offlineStepsHint');
+      if (offlineHint) {
+        const shareVal = (document.getElementById('offlineShareInput') || {}).value || '';
+        offlineHint.innerHTML = t('offlineStepsHtml');
+        const echo = document.getElementById('offlineShareEcho');
+        if (echo) echo.textContent = shareVal;
+      }
+
+      updateExportLinks();
+      if (analysisData) {
+        updateResultSubtitle();
+        renderCleanupBar(analysisData.cleanup_stats);
+        renderVulnFilter();
+        renderWaves();
+        renderStats(analysisData.stats);
+        renderResults();
+      }
+    }
+
+    function updateExportLinks() {
+      if (!currentJobId) return;
+      const excl = Array.from(excludedRules).join(',');
+      const exclParam = excl ? `exclude=${encodeURIComponent(excl)}` : '';
+      document.getElementById('downloadCustomerBtn').href =
+        `/api/export/customer/${currentJobId}${exclParam ? '?' + exclParam : ''}`;
+      document.getElementById('downloadExcelBtn').href =
+        `/api/export/excel/${currentJobId}?lang=${currentLang}${exclParam ? '&' + exclParam : ''}`;
+      document.getElementById('downloadZipBtn').href =
+        `/api/export/scripts/${currentJobId}${exclParam ? '?' + exclParam : ''}`;
+    }
+
+    function getUniqueRuleGroups() {
+      if (!analysisData) return [];
+      const map = new Map();
+      for (const f of (analysisData.findings || [])) {
+        const rid = f.rule_id || 'manual_review';
+        if (!map.has(rid)) {
+          const shortName = rid === 'manual_review'
+            ? t('manualReviewChip')
+            : (f.rule_name || rid).split('–')[0].trim();
+          map.set(rid, { id: rid, name: shortName, count: 0 });
+        }
+        map.get(rid).count += 1;
+      }
+      return Array.from(map.values()).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+    }
+
+    function renderVulnFilter() {
+      const panel = document.getElementById('vulnFilterPanel');
+      const chipsEl = document.getElementById('vulnChips');
+      const badgeEl = document.getElementById('vulnExcludedBadge');
+      if (!analysisData || !chipsEl) return;
+      const groups = getUniqueRuleGroups();
+      if (!groups.length) { panel.classList.add('hidden'); return; }
+      panel.classList.remove('hidden');
+
+      let excludedFindings = 0;
+      let excludedTypes = 0;
+      for (const g of groups) {
+        if (excludedRules.has(g.id)) {
+          excludedTypes += 1;
+          excludedFindings += g.count;
+        }
+      }
+      if (excludedTypes > 0) {
+        badgeEl.textContent = `${t('excludedWord')}: ${excludedTypes} (${excludedFindings} ${t('findingsWord')})`;
+        badgeEl.classList.remove('hidden');
+      } else {
+        badgeEl.classList.add('hidden');
+      }
+
+      chipsEl.innerHTML = groups.map(g => {
+        const isExcl = excludedRules.has(g.id);
+        const idAttr = esc(g.id).replace(/'/g, "\\'");
+        return `
+          <button type="button" class="vuln-chip ${isExcl ? 'excluded' : ''}" onclick="toggleRuleFilter('${idAttr}')">
+            <span>${isExcl ? '✕' : '✓'}</span>
+            <span>${esc(g.name)}</span>
+            <span class="vc-cnt">${g.count}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function toggleRuleFilter(ruleId) {
+      if (excludedRules.has(ruleId)) excludedRules.delete(ruleId);
+      else excludedRules.add(ruleId);
+      updateExportLinks();
+      renderVulnFilter();
+      renderWaves();
+      renderResults();
+    }
+
+    function selectAllRules() {
+      excludedRules.clear();
+      updateExportLinks();
+      renderVulnFilter();
+      renderWaves();
+      renderResults();
+    }
+
+    function deselectAllRules() {
+      for (const g of getUniqueRuleGroups()) excludedRules.add(g.id);
+      updateExportLinks();
+      renderVulnFilter();
+      renderWaves();
+      renderResults();
+    }
+
+    function serverMatchesWave(s, wave) {
+      if (wave === 'ALL') return true;
+      if (wave === 'NO_OS_REBOOT') {
+        return (s.restart_type === 'NONE' || s.restart_type === 'APP_RESTART') && s.matched_findings > 0;
+      }
+      if (wave === 'OS_REBOOT_WAVE') {
+        return s.restart_type === 'OS_REBOOT' || s.restart_type === 'OS_REBOOT_POSSIBLE';
+      }
+      if (wave === 'MANUAL_WAVE') {
+        return s.unmatched_findings > 0;
+      }
+      return true;
+    }
+
+    function findingMatchesWave(f, wave) {
+      if (wave === 'ALL') return true;
+      if (wave === 'NO_OS_REBOOT') {
+        return f.matched && (f.restart_type === 'NONE' || f.restart_type === 'APP_RESTART');
+      }
+      if (wave === 'OS_REBOOT_WAVE') {
+        return f.matched && (f.restart_type === 'OS_REBOOT' || f.restart_type === 'OS_REBOOT_POSSIBLE');
+      }
+      if (wave === 'MANUAL_WAVE') {
+        return !f.matched;
+      }
+      return true;
+    }
+
+    function itemMatchesActiveFilter(item, wave, rf) {
+      if (excludedRules.has(item.rule_id)) return false;
+      if (!findingMatchesWave(item, wave)) return false;
+      if (rf !== 'ALL' && item.restart_type !== rf) return false;
+      return true;
+    }
+
+    const RESTART_SEVERITY_RANK = { NONE: 0, APP_RESTART: 1, OS_REBOOT_POSSIBLE: 2, OS_REBOOT: 3 };
+
+    function highestRestartOfActions(actionsWithIdx, fallbackType, fallbackLabel) {
+      if (!actionsWithIdx.length) return { type: fallbackType, label: fallbackLabel };
+      let best = actionsWithIdx[0].a;
+      for (const { a } of actionsWithIdx) {
+        if ((RESTART_SEVERITY_RANK[a.restart_type] || 0) > (RESTART_SEVERITY_RANK[best.restart_type] || 0)) {
+          best = a;
+        }
+      }
+      return { type: best.restart_type, label: best.restart_label };
+    }
+
+    function buildWaveScriptForServer(s, visibleActions) {
+      const rf = (document.getElementById('restartFilter') || {}).value || 'ALL';
+      if (currentWave === 'ALL' && rf === 'ALL' && excludedRules.size === 0) return s.combined_script;
+      const lines = [
+        `# =====================================================================`,
+        `# Server: ${s.hostname} | Filter: ${currentWave}${rf !== 'ALL' ? ' / ' + rf : ''}`,
+        `# Actions included: ${visibleActions.length} of ${s.actions.length}`,
+        `# =====================================================================`,
+        `$ErrorActionPreference = 'Stop'`,
+        `[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12`,
+        `$logDir = 'C:\\Temp\\Mitigace\\Logs'`,
+        `New-Item -ItemType Directory -Path $logDir -Force | Out-Null`,
+        `Start-Transcript -Path "$logDir\\${s.hostname}_${currentWave}_$(Get-Date -Format 'yyyyMMdd_HHmmss').log" -Append`,
+        ``,
+      ];
+      visibleActions.forEach(({ a }, idx) => {
+        lines.push(`# --- [${idx + 1}/${visibleActions.length}] ${a.title} (${a.restart_type}) ---`);
+        lines.push(a.script);
+        lines.push('');
+      });
+      lines.push(`Stop-Transcript`);
+      return lines.join('\n');
+    }
+
+    function selectWave(wave) {
+      currentWave = wave;
+      if (wave !== 'ALL') {
+        document.getElementById('restartFilter').value = 'ALL';
+      }
+      renderWaves();
+      if (analysisData) renderStats(analysisData.stats);
+      renderResults();
+    }
+
+    function onRestartFilterChange() {
+      if (document.getElementById('restartFilter').value !== 'ALL') {
+        currentWave = 'ALL';
+        renderWaves();
+      }
+      if (analysisData) renderStats(analysisData.stats);
+      renderResults();
+    }
+
+    function renderWaves() {
+      if (!analysisData) return;
+      const servers = analysisData.servers || [];
+      const findings = analysisData.findings || [];
+      const defs = [
+        { key: 'ALL', cls: 'wave-all', name: t('waveAllName'), desc: t('waveAllDesc') },
+        { key: 'NO_OS_REBOOT', cls: 'wave-noreboot', name: t('waveNoRebootName'), desc: t('waveNoRebootDesc') },
+        { key: 'OS_REBOOT_WAVE', cls: 'wave-reboot', name: t('waveRebootName'), desc: t('waveRebootDesc') },
+        { key: 'MANUAL_WAVE', cls: 'wave-manual', name: t('waveManualName'), desc: t('waveManualDesc') },
+      ];
+      document.getElementById('wavesGrid').innerHTML = defs.map(d => {
+        const matchedFindings = findings.filter(f => !excludedRules.has(f.rule_id) && findingMatchesWave(f, d.key));
+        const matchedSrvs = servers.filter(s => s.actions.some(a => !excludedRules.has(a.rule_id) && findingMatchesWave(a, d.key)));
+        return `
+          <button type="button" class="wave-card ${d.cls} ${currentWave === d.key ? 'active' : ''}" onclick="selectWave('${d.key}')">
+            <div class="wave-head">
+              <span class="wave-name">${esc(d.name)}</span>
+              <span class="wave-count">${matchedFindings.length} ${esc(t('findingsWord'))}</span>
+            </div>
+            <div class="wave-desc">${esc(d.desc)} • <strong>${matchedSrvs.length}</strong> ${esc(t('serversWord'))}</div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function updateResultSubtitle() {
+      if (!analysisData) return;
+      const data = analysisData;
+      const manualNote = data.stats.unmatched_findings > 0
+        ? ` • ${data.stats.unmatched_findings}× ${t('manualCountNote')}`
+        : ` • ${t('allMatchedNote')}`;
+      document.getElementById('resultSubtitle').textContent =
+        `${data.filename} • ${data.stats.total_servers} ${t('serversWord')} • ${data.stats.total_findings} ${t('findingsWord')}${manualNote}`;
+    }
 
     function progressStorageKey() {
       const name = analysisData ? analysisData.filename : 'default';
@@ -1222,25 +1913,25 @@
           showToast(data.offline_mode ? 'Skripty přepnuty do Offline / DMZ režimu' : 'Skripty přepnuty do Online režimu');
         }
 
-        document.getElementById('downloadCustomerBtn').href = `/api/export/customer/${currentJobId}`;
-        document.getElementById('downloadExcelBtn').href = `/api/export/excel/${currentJobId}`;
-        document.getElementById('downloadZipBtn').href = `/api/export/scripts/${currentJobId}`;
-        const manualNote = data.stats.unmatched_findings > 0
-          ? ` • ${data.stats.unmatched_findings}× k ruční kontrole`
-          : ' • vše rozpoznáno automaticky';
-        document.getElementById('resultSubtitle').textContent =
-          `${data.filename} • ${data.stats.total_servers} serverů • ${data.stats.total_findings} nálezů${manualNote}`;
+        if (!isRegen) {
+          excludedRules.clear();
+        }
+        currentWave = 'ALL';
+        updateExportLinks();
+        updateResultSubtitle();
 
         renderCleanupBar(data.cleanup_stats);
         renderOfflinePanel(data);
+        renderVulnFilter();
+        renderWaves();
         renderStats(data.stats);
         renderResults();
         setStep(3);
       } catch (err) {
         showError(err.message);
       } finally {
-        btn.disabled = false; btn.textContent = 'Vygenerovat řešení a skripty';
-        if (applyBtn) { applyBtn.disabled = false; applyBtn.textContent = 'Přegenerovat skripty'; }
+        btn.disabled = false; btn.textContent = t('analyzeBtn');
+        if (applyBtn) { applyBtn.disabled = false; applyBtn.textContent = t('btnRegenScripts'); }
       }
     }
 
@@ -1248,18 +1939,28 @@
       const el = document.getElementById('cleanupBar');
       if (!cs) { el.classList.add('hidden'); return; }
       const notes = [];
-      if (cs.hostname_from_dns > 0) notes.push(`${cs.hostname_from_dns}× doplněn chybějící hostname z DNS/FQDN`);
-      if (cs.hostname_from_ip > 0) notes.push(`${cs.hostname_from_ip}× doplněn chybějící hostname z IP`);
-      if (cs.hostname_from_unc > 0) notes.push(`${cs.hostname_from_unc}× vytažen hostname z UNC cesty`);
-      if (cs.fqdn_normalized > 0) notes.push(`${cs.fqdn_normalized}× sjednoceno FQDN na krátký hostname`);
-      if (cs.path_extracted > 0) notes.push(`${cs.path_extracted}× automaticky vytažena cesta souboru z textu`);
+      if (currentLang === 'en') {
+        if (cs.hostname_from_dns > 0) notes.push(`${cs.hostname_from_dns}× missing hostname resolved from DNS/FQDN`);
+        if (cs.hostname_from_ip > 0) notes.push(`${cs.hostname_from_ip}× missing hostname resolved from IP`);
+        if (cs.hostname_from_unc > 0) notes.push(`${cs.hostname_from_unc}× hostname extracted from UNC path`);
+        if (cs.fqdn_normalized > 0) notes.push(`${cs.fqdn_normalized}× FQDN normalized to short hostname`);
+        if (cs.path_extracted > 0) notes.push(`${cs.path_extracted}× file path extracted from text`);
+      } else {
+        if (cs.hostname_from_dns > 0) notes.push(`${cs.hostname_from_dns}× doplněn chybějící hostname z DNS/FQDN`);
+        if (cs.hostname_from_ip > 0) notes.push(`${cs.hostname_from_ip}× doplněn chybějící hostname z IP`);
+        if (cs.hostname_from_unc > 0) notes.push(`${cs.hostname_from_unc}× vytažen hostname z UNC cesty`);
+        if (cs.fqdn_normalized > 0) notes.push(`${cs.fqdn_normalized}× sjednoceno FQDN na krátký hostname`);
+        if (cs.path_extracted > 0) notes.push(`${cs.path_extracted}× automaticky vytažena cesta souboru z textu`);
+      }
       if (!notes.length) { el.classList.add('hidden'); return; }
-      el.innerHTML = `✨ <strong>Automatické vyčištění dat:</strong> ${notes.join(' • ')}`;
+      el.innerHTML = `✨ <strong>${esc(t('cleanupTitle'))}</strong> ${notes.join(' • ')}`;
       el.classList.remove('hidden');
     }
 
     function filterByStat(val) {
+      currentWave = 'ALL';
       document.getElementById('restartFilter').value = val;
+      renderWaves();
       renderStats(analysisData.stats);
       renderResults();
     }
@@ -1267,16 +1968,16 @@
     function renderStats(st) {
       const rf = document.getElementById('restartFilter').value;
       const cards = [
-        { key: 'ALL', label: 'Serverů celkem', val: st.total_servers, sub: `${st.total_findings} nálezů`, color: '' },
-        { key: 'OS_REBOOT', label: 'Nutný restart OS', val: st.os_reboot_servers, sub: 'plánovat servisní okno', color: 'var(--red)' },
-        { key: 'OS_REBOOT_POSSIBLE', label: 'Možný restart OS', val: st.os_reboot_possible_servers, sub: 'dle zamčených DLL / služeb', color: 'var(--orange)' },
-        { key: 'APP_RESTART', label: 'Jen restart aplikace', val: st.app_restart_servers, sub: 'bez restartu serveru', color: 'var(--blue)' },
+        { key: 'ALL', label: t('statTotal'), val: st.total_servers, sub: `${st.total_findings} ${t('findingsWord')}`, color: '' },
+        { key: 'OS_REBOOT', label: t('statOsReboot'), val: st.os_reboot_servers, sub: t('statOsRebootSub'), color: 'var(--red)' },
+        { key: 'OS_REBOOT_POSSIBLE', label: t('statOsPoss'), val: st.os_reboot_possible_servers, sub: t('statOsPossSub'), color: 'var(--orange)' },
+        { key: 'APP_RESTART', label: t('statAppRestart'), val: st.app_restart_servers, sub: t('statAppRestartSub'), color: 'var(--blue)' },
       ];
       document.getElementById('statsGrid').innerHTML = cards.map(c => `
-        <div class="stat-card ${rf === c.key ? 'active-filter' : ''}" onclick="filterByStat('${c.key}')">
-          <div class="stat-label">${c.label}</div>
+        <div class="stat-card ${currentWave === 'ALL' && rf === c.key ? 'active-filter' : ''}" onclick="filterByStat('${c.key}')">
+          <div class="stat-label">${esc(c.label)}</div>
           <div class="stat-val" style="${c.color ? 'color:' + c.color : ''}">${c.val}</div>
-          <div class="stat-sub">${c.sub}</div>
+          <div class="stat-sub">${esc(c.sub)}</div>
         </div>
       `).join('');
     }
@@ -1307,7 +2008,13 @@
 
     function copyServerScript(hostname) {
       const s = analysisData.servers.find(x => x.hostname === hostname);
-      if (s) copyText(s.combined_script, `Skript pro ${hostname} zkopírován`);
+      if (!s) return;
+      const rf = document.getElementById('restartFilter').value;
+      const visibleActions = s.actions
+        .map((a, origIdx) => ({ a, origIdx }))
+        .filter(({ a }) => itemMatchesActiveFilter(a, currentWave, rf));
+      const scriptText = buildWaveScriptForServer(s, visibleActions);
+      copyText(scriptText, `Skript pro ${hostname} zkopírován`);
     }
 
     function copyActionScript(hostname, actionIdx) {
@@ -1341,48 +2048,59 @@
 
       if (currentResultView === 'servers') {
         const eggBanner = getSearchEasterEgg(q);
-        const filtered = analysisData.servers.filter(s => {
-          if (rf !== 'ALL' && s.restart_type !== rf) return false;
+        const filteredEntries = analysisData.servers.map(s => {
+          const visibleActions = s.actions
+            .map((a, origIdx) => ({ a, origIdx }))
+            .filter(({ a }) => itemMatchesActiveFilter(a, currentWave, rf));
+          const visibleFindings = s.findings.filter(f => itemMatchesActiveFilter(f, currentWave, rf));
+          return { s, visibleActions, visibleFindings };
+        }).filter(({ s, visibleActions, visibleFindings }) => {
+          if (!visibleActions.length && !visibleFindings.length) return false;
           if (!q || eggBanner) return true;
-          const hay = (s.hostname + ' ' + s.action_summary + ' ' + s.categories.join(' ')).toLowerCase();
+          const hay = (
+            s.hostname + ' ' +
+            visibleActions.map(x => x.a.title + ' ' + x.a.category + ' ' + (x.a.cves || []).join(' ')).join(' ') + ' ' +
+            visibleFindings.map(f => f.problem).join(' ')
+          ).toLowerCase();
           return hay.includes(q);
         });
-        if (!filtered.length) {
+        if (!filteredEntries.length) {
           document.getElementById('serversView').innerHTML =
-            '<div class="card muted">Žádné servery neodpovídají zvolenému filtru.</div>';
+            `<div class="card muted">${esc(t('noServersMatch'))}</div>`;
           return;
         }
-        document.getElementById('serversView').innerHTML = (eggBanner || '') + filtered.map(s => {
+        document.getElementById('serversView').innerHTML = (eggBanner || '') + filteredEntries.map(({ s, visibleActions, visibleFindings }) => {
           const isOpen = openServers.has(s.hostname);
           const activeTab = serverInnerTabs[s.hostname] || 'steps';
-          const shortTopics = s.actions.map(a => a.title.split('–')[0].trim()).join(' • ');
+          const shortTopics = visibleActions.map(({ a }) => a.title.split('–')[0].trim()).join(' • ');
           const hostAttr = esc(s.hostname).replace(/'/g, "\\'");
           const srvProg = getServerProgress(s.hostname);
-          const doneActionsCount = s.actions.filter((_, i) => srvProg.doneActions[String(i)]).length;
+          const doneActionsCount = visibleActions.filter(({ origIdx }) => srvProg.doneActions[String(origIdx)]).length;
+          const effRestart = highestRestartOfActions(visibleActions, s.restart_type, s.restart_label);
 
           let bodyHtml = '';
           if (isOpen) {
             let tabContent = '';
             if (activeTab === 'steps') {
-              tabContent = s.actions.map((a, aIdx) => {
-                const scriptKey = `${s.hostname}::${aIdx}`;
+              tabContent = visibleActions.map(({ a, origIdx }, dispIdx) => {
+                const scriptKey = `${s.hostname}::${origIdx}`;
                 const showInlineScript = openActionScripts.has(scriptKey);
                 const scriptSummary = describeSingleScript(a.script);
-                const isActionDone = Boolean(srvProg.doneActions[String(aIdx)]);
+                const isActionDone = Boolean(srvProg.doneActions[String(origIdx)]);
                 return `
                 <div class="action-item accent-${esc(a.restart_type)} ${isActionDone ? 'is-done' : ''}">
                   <div class="action-head">
                     <div class="action-title-wrap">
-                      <input type="checkbox" class="action-check" ${isActionDone ? 'checked' : ''} onchange="toggleActionDone('${hostAttr}', '${aIdx}', ${s.actions.length})" title="Označit akci jako hotovou" />
-                      <span class="action-num">${aIdx + 1}</span>
+                      <input type="checkbox" class="action-check" ${isActionDone ? 'checked' : ''} onchange="toggleActionDone('${hostAttr}', '${origIdx}', ${s.actions.length})" />
+                      <span class="action-num">${dispIdx + 1}</span>
                       <span class="action-title">${formatRichText(a.title)}</span>
-                      <span class="badge badge-${esc(a.restart_type)}">${esc(a.restart_label)}</span>
-                      ${a.affected_count > 1 ? `<span class="badge badge-neutral">řeší ${a.affected_count} nálezů</span>` : ''}
+                      <span class="badge badge-${esc(a.restart_type)}">${esc(restartLabelLoc(a.restart_type, a.restart_label))}</span>
+                      ${a.affected_count > 1 ? `<span class="badge badge-neutral">${esc(t('fixesFindings'))} ${a.affected_count} ${esc(t('findingsWord'))}</span>` : ''}
                     </div>
                     <div class="btn-row">
-                      ${a.oneliner ? `<button class="btn btn-primary btn-sm" onclick="copyActionOneliner('${hostAttr}', ${aIdx})">Kopírovat one-liner</button>` : ''}
-                      <button class="btn btn-ghost btn-sm" onclick="toggleActionScript('${esc(scriptKey).replace(/'/g, "\\'")}')">${showInlineScript ? 'Skrýt plný skript' : 'Plný skript'}</button>
-                      <button class="btn btn-secondary btn-sm" onclick="copyActionScript('${hostAttr}', ${aIdx})">Kopírovat .ps1</button>
+                      ${a.oneliner ? `<button class="btn btn-primary btn-sm" onclick="copyActionOneliner('${hostAttr}', ${origIdx})">${esc(t('copyOneliner'))}</button>` : ''}
+                      <button class="btn btn-ghost btn-sm" onclick="toggleActionScript('${esc(scriptKey).replace(/'/g, "\\'")}')">${showInlineScript ? esc(t('hideFullScript')) : esc(t('showFullScript'))}</button>
+                      <button class="btn btn-secondary btn-sm" onclick="copyActionScript('${hostAttr}', ${origIdx})">${esc(t('copyPs1'))}</button>
                     </div>
                   </div>
                   <ul class="action-steps">
@@ -1400,14 +2118,14 @@
                   ` : ''}
                   ${(a.references && a.references.length) ? `
                     <div class="refs-row">
-                      <span class="refs-label">Reference:</span>
+                      <span class="refs-label">${esc(t('refsLabel'))}</span>
                       ${a.references.map(ref => `<a class="ref-link ref-${esc(ref.kind || 'vendor')}" href="${esc(ref.url)}" target="_blank" rel="noopener noreferrer">${esc(ref.label)} ↗</a>`).join('')}
                     </div>
                   ` : ''}
                   ${showInlineScript ? `
                     <div class="inline-script-box">
                       <div class="muted" style="margin-bottom:6px; font-size:12px;">
-                        <strong style="color:#e2e8f0;">Co skript provede:</strong> ${esc(scriptSummary)}
+                        <strong style="color:#e2e8f0;">${esc(t('whatScriptDoes'))}</strong> ${esc(scriptSummary)}
                       </div>
                       <div class="code-block">${highlightPowerShell(a.script)}</div>
                     </div>
@@ -1416,47 +2134,48 @@
               `;
               }).join('');
             } else if (activeTab === 'script') {
-              const flowChips = s.actions.map((a, idx) =>
+              const flowChips = visibleActions.map(({ a }, idx) =>
                 `<span class="flow-chip">${idx + 1}. ${esc(a.title.split('–')[0].trim())}</span>`
               ).join('<span class="flow-arrow">→</span>');
-              const rebootFact = s.restart_type === 'OS_REBOOT'
-                ? 'Skript server sám nerestartuje (/norestart), ale po dokončení je nutný ruční restart OS.'
-                : s.restart_type === 'OS_REBOOT_POSSIBLE'
-                ? 'Skript server sám nerestartuje; po dokončení ověř, zda nevyžaduje restart OS.'
-                : 'Restart serveru není nutný (skript jen restartuje dotčené aplikace/služby).';
+              const rebootFact = effRestart.type === 'OS_REBOOT'
+                ? t('rebootFactYes')
+                : effRestart.type === 'OS_REBOOT_POSSIBLE'
+                ? t('rebootFactPoss')
+                : t('rebootFactNo');
+              const waveScript = buildWaveScriptForServer(s, visibleActions);
 
               tabContent = `
                 <div class="script-overview">
                   <div class="toolbar" style="margin-bottom:10px;">
-                    <div class="script-overview-title" style="margin:0;">Co tento kompletní skript pro ${esc(s.hostname)} provede</div>
+                    <div class="script-overview-title" style="margin:0;">${esc(t('scriptOverviewTitle'))} ${esc(s.hostname)}</div>
                     <div class="btn-row">
-                      <button class="btn btn-secondary btn-sm" onclick="copyServerScript('${hostAttr}')">Kopírovat celý skript</button>
-                      <a class="btn btn-primary btn-sm" href="/api/export/script/${currentJobId}/${encodeURIComponent(s.hostname)}">Stáhnout .ps1</a>
+                      <button class="btn btn-secondary btn-sm" onclick="copyServerScript('${hostAttr}')">${esc(t('copyFullScript'))}</button>
+                      <a class="btn btn-primary btn-sm" href="/api/export/script/${currentJobId}/${encodeURIComponent(s.hostname)}">${esc(t('downloadPs1'))}</a>
                     </div>
                   </div>
                   <div class="script-facts">
-                    <div class="script-fact"><strong>Spuštění</strong>PowerShell jako Administrátor (5.1 / 7+)</div>
-                    <div class="script-fact"><strong>Logování</strong>Ukládá log do <code class="hl-path">C:\\Temp\\Mitigace\\Logs\\</code></div>
-                    <div class="script-fact"><strong>Restart</strong>${esc(rebootFact)}</div>
+                    <div class="script-fact"><strong>${esc(t('scriptRunTitle'))}</strong>${esc(t('scriptRunVal'))}</div>
+                    <div class="script-fact"><strong>${esc(t('scriptLogTitle'))}</strong>${esc(t('scriptLogVal'))} <code class="hl-path">C:\\Temp\\Mitigace\\Logs\\</code></div>
+                    <div class="script-fact"><strong>${esc(t('scriptRestartTitle'))}</strong>${esc(rebootFact)}</div>
                   </div>
-                  <div class="muted" style="margin-bottom:6px; font-size:12px; font-weight:600;">Pořadí akcí ve skriptu (deduplikováno):</div>
+                  <div class="muted" style="margin-bottom:6px; font-size:12px; font-weight:600;">${esc(t('scriptOrderLabel'))}</div>
                   <div class="script-flow">${flowChips}</div>
                 </div>
-                <div class="code-block">${highlightPowerShell(s.combined_script)}</div>
+                <div class="code-block">${highlightPowerShell(waveScript)}</div>
               `;
             } else {
               tabContent = `
                 <div class="table-wrap">
                   <table>
-                    <thead><tr><th>Řádek</th><th>Problém z Excelu</th><th>Cesta souboru</th><th>CVE / KB</th><th>Restart</th></tr></thead>
+                    <thead><tr><th>${esc(t('colRow'))}</th><th>${esc(t('colProblem'))}</th><th>${esc(t('colPath'))}</th><th>CVE / KB</th><th>Restart</th></tr></thead>
                     <tbody>
-                      ${s.findings.map(f => `
+                      ${visibleFindings.map(f => `
                         <tr>
                           <td>${f.row_number}</td>
                           <td>${esc(f.problem)}</td>
                           <td style="font-family:monospace; font-size:12px;">${esc(f.file_path || '—')}</td>
                           <td>${esc([...f.detected_cves, ...f.detected_kbs].join(', ') || '—')}</td>
-                          <td><span class="badge badge-${esc(f.restart_type)}">${esc(f.restart_label)}</span></td>
+                          <td><span class="badge badge-${esc(f.restart_type)}">${esc(restartLabelLoc(f.restart_type, f.restart_label))}</span></td>
                         </tr>
                       `).join('')}
                     </tbody>
@@ -1469,16 +2188,16 @@
             bodyHtml = `
               <div class="server-body">
                 <div class="status-bar">
-                  <span style="font-size:12px; font-weight:700; color:var(--text-muted);">Stav:</span>
+                  <span style="font-size:12px; font-weight:700; color:var(--text-muted);">${esc(t('statusLabel'))}</span>
                   <select onchange="setServerStatus('${hostAttr}', this.value)">
-                    ${statusOpts.map(opt => `<option value="${esc(opt)}" ${srvProg.status === opt ? 'selected' : ''}>${esc(opt)}</option>`).join('')}
+                    ${statusOpts.map(opt => `<option value="${esc(opt)}" ${srvProg.status === opt ? 'selected' : ''}>${esc(statusLabelLoc(opt))}</option>`).join('')}
                   </select>
-                  <input type="text" value="${esc(srvProg.note || '')}" placeholder="Poznámka do Excelu (např. Servisní okno 15.12. 22:00 / False Positive)..." oninput="setServerNote('${hostAttr}', this.value)" />
+                  <input type="text" value="${esc(srvProg.note || '')}" placeholder="${esc(t('notePlaceholder'))}" oninput="setServerNote('${hostAttr}', this.value)" />
                 </div>
                 <div class="inner-tabs">
-                  <button class="inner-tab ${activeTab === 'steps' ? 'active' : ''}" onclick="setInnerTab('${hostAttr}', 'steps')">Postup krok za krokem (${doneActionsCount}/${s.actions.length})</button>
-                  <button class="inner-tab ${activeTab === 'script' ? 'active' : ''}" onclick="setInnerTab('${hostAttr}', 'script')">PowerShell skript (.ps1)</button>
-                  <button class="inner-tab ${activeTab === 'rows' ? 'active' : ''}" onclick="setInnerTab('${hostAttr}', 'rows')">Řádky z Excelu (${s.findings.length})</button>
+                  <button class="inner-tab ${activeTab === 'steps' ? 'active' : ''}" onclick="setInnerTab('${hostAttr}', 'steps')">${esc(t('tabSteps'))} (${doneActionsCount}/${visibleActions.length})</button>
+                  <button class="inner-tab ${activeTab === 'script' ? 'active' : ''}" onclick="setInnerTab('${hostAttr}', 'script')">${esc(t('tabScript'))}</button>
+                  <button class="inner-tab ${activeTab === 'rows' ? 'active' : ''}" onclick="setInnerTab('${hostAttr}', 'rows')">${esc(t('tabRows'))} (${visibleFindings.length})</button>
                 </div>
                 ${tabContent}
               </div>
@@ -1491,14 +2210,14 @@
                 <div class="server-left">
                   <div class="server-top">
                     <span class="server-host">${esc(s.hostname)}</span>
-                    <span class="badge badge-${esc(s.restart_type)}">${esc(s.restart_label)}</span>
-                    ${srvProg.status !== 'Čeká' ? `<span class="badge ${statusBadgeClass(srvProg.status)}">${esc(srvProg.status)}</span>` : ''}
-                    <span class="badge badge-neutral">${doneActionsCount}/${s.actions.length} hotovo</span>
+                    <span class="badge badge-${esc(effRestart.type)}">${esc(restartLabelLoc(effRestart.type, effRestart.label))}</span>
+                    ${srvProg.status !== 'Čeká' ? `<span class="badge ${statusBadgeClass(srvProg.status)}">${esc(statusLabelLoc(srvProg.status))}</span>` : ''}
+                    <span class="badge badge-neutral">${doneActionsCount}/${visibleActions.length} ${esc(t('doneSuffix'))}</span>
                   </div>
                   <div class="server-summary-line">${esc(shortTopics)}${srvProg.note ? ` • 📝 ${esc(srvProg.note)}` : ''}</div>
                 </div>
                 <div class="btn-row" onclick="event.stopPropagation()">
-                  <a class="btn btn-secondary btn-sm" href="/api/export/script/${currentJobId}/${encodeURIComponent(s.hostname)}">Stáhnout .ps1</a>
+                  <a class="btn btn-secondary btn-sm" href="/api/export/script/${currentJobId}/${encodeURIComponent(s.hostname)}">${esc(t('downloadPs1'))}</a>
                   <span class="chevron" onclick="toggleServer('${hostAttr}')">${isOpen ? '▲' : '▼'}</span>
                 </div>
               </div>
@@ -1508,7 +2227,7 @@
         }).join('');
       } else {
         const filtered = analysisData.findings.filter(f => {
-          if (rf !== 'ALL' && f.restart_type !== rf) return false;
+          if (!itemMatchesActiveFilter(f, currentWave, rf)) return false;
           if (!q) return true;
           const hay = (f.hostname + ' ' + f.problem + ' ' + f.file_path + ' ' + f.rule_name + ' ' + f.detected_cves.join(' ')).toLowerCase();
           return hay.includes(q);
@@ -1518,7 +2237,7 @@
             <table>
               <thead>
                 <tr>
-                  <th>Server</th><th>Problém & cesta</th><th>Restart</th><th>Co udělat</th><th>Skript</th>
+                  <th>${esc(t('colServer'))}</th><th>${esc(t('colProblemPath'))}</th><th>Restart</th><th>${esc(t('colWhatToDo'))}</th><th>${esc(t('colScript'))}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1722,6 +2441,9 @@
         setTimeout(() => bit.remove(), 2400);
       }
     }
+
+    // Apply persisted CZ/EN language on startup
+    applyLanguage();
   </script>
 </body>
 </html>

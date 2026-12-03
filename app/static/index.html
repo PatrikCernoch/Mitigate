@@ -1914,7 +1914,6 @@
         analysisData = data;
         if (!isRegen) {
           openServers.clear();
-          if (data.servers.length) openServers.add(data.servers[0].hostname);
           loadProgressFromStorage();
         } else {
           syncProgressToBackend();

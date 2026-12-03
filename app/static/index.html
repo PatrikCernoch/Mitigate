@@ -507,6 +507,64 @@
       border-radius: 10px; padding: 14px 18px; margin-bottom: 14px;
       font-size: 13.5px; color: #dbeafe;
     }
+
+    /* Offline / DMZ mode bar */
+    .offline-panel {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 12px 16px; margin-bottom: 16px;
+    }
+    .offline-panel.is-offline {
+      border-color: rgba(245, 158, 11, 0.5);
+      background: rgba(245, 158, 11, 0.06);
+    }
+    .offline-top {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 10px;
+    }
+    .offline-controls {
+      display: flex; align-items: center; flex-wrap: wrap; gap: 10px;
+    }
+    .toggle-label {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-size: 13px; font-weight: 700; cursor: pointer; user-select: none;
+    }
+    .toggle-label input[type="checkbox"] {
+      width: 16px; height: 16px; accent-color: #f59e0b; cursor: pointer;
+    }
+    .pkg-chips {
+      display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px;
+    }
+    .pkg-chip {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11.5px; padding: 3px 8px; border-radius: 6px;
+      background: rgba(245, 158, 11, 0.14); color: #fde68a;
+      border: 1px solid rgba(251, 191, 36, 0.35);
+    }
+
+    /* Interactive checklist & server status bar */
+    .status-bar {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px 12px; margin-bottom: 14px;
+    }
+    .status-bar select { width: 200px; padding: 6px 9px; font-size: 12.5px; }
+    .status-bar input[type="text"] { flex: 1; min-width: 220px; padding: 6px 10px; font-size: 12.5px; }
+    .action-check {
+      width: 18px; height: 18px; accent-color: #22c55e; cursor: pointer; flex-shrink: 0;
+    }
+    .action-item.is-done {
+      opacity: 0.68;
+      border-left-color: #22c55e !important;
+      background: rgba(22, 163, 74, 0.06);
+    }
+    .action-item.is-done .action-title {
+      text-decoration: line-through;
+      color: var(--text-muted);
+    }
+    .badge-status-Hotovo { background: rgba(34, 197, 94, 0.18); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.45); }
+    .badge-status-Rozpracováno { background: rgba(59, 130, 246, 0.18); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.45); }
+    .badge-status-Okno { background: rgba(249, 115, 22, 0.18); color: #fdba74; border: 1px solid rgba(249, 115, 22, 0.45); }
+    .badge-status-Výjimka { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; border: 1px solid var(--border); }
   </style>
 </head>
 <body>
@@ -626,6 +684,30 @@
         </div>
 
         <div id="cleanupBar" class="egg-banner hidden" style="margin-bottom:14px;"></div>
+
+        <!-- Offline / DMZ mode bar -->
+        <div id="offlinePanel" class="offline-panel">
+          <div class="offline-top">
+            <div class="offline-controls">
+              <label class="toggle-label">
+                <input type="checkbox" id="offlineToggle" onchange="onOfflineToggleChange()" />
+                <span>Offline / DMZ režim (servery bez internetu)</span>
+              </label>
+              <input type="text" id="offlineShareInput" value="\\fileserver\mitigace" placeholder="\\fileserver\mitigace" style="width: 240px; padding: 6px 10px; font-size: 12.5px;" class="hidden" />
+              <button class="btn btn-primary btn-sm hidden" id="applyOfflineBtn" onclick="runAnalysis(true)">Přegenerovat skripty</button>
+            </div>
+            <div id="offlineDownloadWrap" class="hidden">
+              <a id="downloadPackagesBtn" class="btn btn-secondary btn-sm" href="#" style="border-color: rgba(245, 158, 11, 0.5); color: #fde68a;">Stáhnout 00_download_packages.ps1</a>
+            </div>
+          </div>
+          <div id="offlinePackagesInfo" class="hidden" style="margin-top:8px;">
+            <div class="muted" style="font-size:12px;">
+              1) Spusť <code class="hl-cmd">00_download_packages.ps1</code> na PC s internetem → 2) Zkopíruj stažené soubory do <code class="hl-path" id="offlineShareEcho"></code> → 3) Spusť serverové skripty (už bez internetu).
+            </div>
+            <div class="pkg-chips" id="offlinePkgChips"></div>
+          </div>
+        </div>
+
         <div class="stats-grid" id="statsGrid"></div>
 
         <div class="toolbar">
@@ -740,6 +822,124 @@
     const openServers = new Set();
     const openActionScripts = new Set();
     const serverInnerTabs = {};
+    let progressState = {};
+    let progressSyncTimer = null;
+
+    function progressStorageKey() {
+      const name = analysisData ? analysisData.filename : 'default';
+      return `mitigace_progress::${name}`;
+    }
+
+    function loadProgressFromStorage() {
+      try {
+        const raw = localStorage.getItem(progressStorageKey());
+        progressState = raw ? JSON.parse(raw) : {};
+      } catch (_) {
+        progressState = {};
+      }
+      syncProgressToBackend();
+    }
+
+    function saveProgress() {
+      try {
+        localStorage.setItem(progressStorageKey(), JSON.stringify(progressState));
+      } catch (_) {}
+      clearTimeout(progressSyncTimer);
+      progressSyncTimer = setTimeout(syncProgressToBackend, 250);
+    }
+
+    async function syncProgressToBackend() {
+      if (!currentJobId) return;
+      try {
+        await fetch(`/api/progress/${currentJobId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ progress: progressState })
+        });
+      } catch (_) {}
+    }
+
+    function getServerProgress(hostname) {
+      if (!progressState[hostname]) {
+        progressState[hostname] = { status: 'Čeká', note: '', doneActions: {} };
+      }
+      if (!progressState[hostname].doneActions) progressState[hostname].doneActions = {};
+      return progressState[hostname];
+    }
+
+    function setServerStatus(hostname, status) {
+      const p = getServerProgress(hostname);
+      p.status = status;
+      saveProgress();
+      renderResults();
+    }
+
+    function setServerNote(hostname, note) {
+      const p = getServerProgress(hostname);
+      p.note = note;
+      saveProgress();
+    }
+
+    function toggleActionDone(hostname, actionKey, totalActions) {
+      const p = getServerProgress(hostname);
+      if (p.doneActions[actionKey]) delete p.doneActions[actionKey];
+      else p.doneActions[actionKey] = true;
+
+      const doneCount = Object.keys(p.doneActions).length;
+      if (doneCount >= totalActions && totalActions > 0) {
+        p.status = 'Hotovo';
+      } else if (doneCount > 0 && (p.status === 'Čeká' || p.status === 'Hotovo')) {
+        p.status = 'Rozpracováno';
+      } else if (doneCount === 0 && p.status === 'Rozpracováno') {
+        p.status = 'Čeká';
+      }
+      saveProgress();
+      renderResults();
+    }
+
+    function statusBadgeClass(status) {
+      if (status === 'Hotovo') return 'badge-status-Hotovo';
+      if (status === 'Rozpracováno') return 'badge-status-Rozpracováno';
+      if (status === 'Čeká na servisní okno') return 'badge-status-Okno';
+      if (status === 'False Positive / Výjimka') return 'badge-status-Výjimka';
+      return 'badge-neutral';
+    }
+
+    function onOfflineToggleChange() {
+      const checked = document.getElementById('offlineToggle').checked;
+      document.getElementById('offlineShareInput').classList.toggle('hidden', !checked);
+      document.getElementById('applyOfflineBtn').classList.toggle('hidden', !checked);
+      if (!checked && analysisData && analysisData.offline_mode) {
+        runAnalysis(true);
+      }
+    }
+
+    function renderOfflinePanel(data) {
+      const panel = document.getElementById('offlinePanel');
+      const toggle = document.getElementById('offlineToggle');
+      const shareInput = document.getElementById('offlineShareInput');
+      const applyBtn = document.getElementById('applyOfflineBtn');
+      const dlWrap = document.getElementById('offlineDownloadWrap');
+      const pkgInfo = document.getElementById('offlinePackagesInfo');
+
+      const isOff = Boolean(data.offline_mode);
+      toggle.checked = isOff;
+      panel.classList.toggle('is-offline', isOff);
+      shareInput.classList.toggle('hidden', !isOff);
+      applyBtn.classList.toggle('hidden', !isOff);
+      dlWrap.classList.toggle('hidden', !isOff);
+      pkgInfo.classList.toggle('hidden', !isOff);
+
+      if (isOff) {
+        if (data.offline_share) shareInput.value = data.offline_share;
+        document.getElementById('offlineShareEcho').textContent = data.offline_share;
+        document.getElementById('downloadPackagesBtn').href = `/api/export/downloader/${currentJobId}`;
+        const pkgs = data.offline_packages || [];
+        document.getElementById('offlinePkgChips').innerHTML = pkgs.length
+          ? pkgs.map(p => `<span class="pkg-chip">${esc(p.filename)}</span>`).join('')
+          : '<span class="muted">Pro tento report nejsou potřeba žádné externí instalační soubory.</span>';
+      }
+    }
 
     function esc(str) {
       return String(str ?? '')
@@ -985,11 +1185,15 @@
       document.getElementById('previewWrap').innerHTML = html;
     }
 
-    async function runAnalysis() {
+    async function runAnalysis(isRegen = false) {
       showError('');
       const btn = document.getElementById('analyzeBtn');
+      const applyBtn = document.getElementById('applyOfflineBtn');
       btn.disabled = true; btn.textContent = 'Zpracovávám...';
+      if (applyBtn) { applyBtn.disabled = true; applyBtn.textContent = 'Generuji...'; }
       try {
+        const offlineChecked = document.getElementById('offlineToggle').checked;
+        const offlineShare = document.getElementById('offlineShareInput').value.trim();
         const res = await fetch('/api/analyze', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1000,14 +1204,22 @@
             file_path: document.getElementById('mapFilePath').value || null,
             severity: document.getElementById('mapSeverity').value || null,
             cve: document.getElementById('mapCve').value || null,
-            extra_notes: document.getElementById('mapExtra').value || null
+            extra_notes: document.getElementById('mapExtra').value || null,
+            offline_mode: isRegen ? offlineChecked : false,
+            offline_share: isRegen && offlineChecked ? offlineShare : null
           })
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || 'Chyba při analýze.');
         analysisData = data;
-        openServers.clear();
-        if (data.servers.length) openServers.add(data.servers[0].hostname);
+        if (!isRegen) {
+          openServers.clear();
+          if (data.servers.length) openServers.add(data.servers[0].hostname);
+          loadProgressFromStorage();
+        } else {
+          syncProgressToBackend();
+          showToast(data.offline_mode ? 'Skripty přepnuty do Offline / DMZ režimu' : 'Skripty přepnuty do Online režimu');
+        }
 
         document.getElementById('downloadExcelBtn').href = `/api/export/excel/${currentJobId}`;
         document.getElementById('downloadZipBtn').href = `/api/export/scripts/${currentJobId}`;
@@ -1018,6 +1230,7 @@
           `${data.filename} • ${data.stats.total_servers} serverů • ${data.stats.total_findings} nálezů${manualNote}`;
 
         renderCleanupBar(data.cleanup_stats);
+        renderOfflinePanel(data);
         renderStats(data.stats);
         renderResults();
         setStep(3);
@@ -1025,6 +1238,7 @@
         showError(err.message);
       } finally {
         btn.disabled = false; btn.textContent = 'Vygenerovat řešení a skripty';
+        if (applyBtn) { applyBtn.disabled = false; applyBtn.textContent = 'Přegenerovat skripty'; }
       }
     }
 
@@ -1141,6 +1355,8 @@
           const activeTab = serverInnerTabs[s.hostname] || 'steps';
           const shortTopics = s.actions.map(a => a.title.split('–')[0].trim()).join(' • ');
           const hostAttr = esc(s.hostname).replace(/'/g, "\\'");
+          const srvProg = getServerProgress(s.hostname);
+          const doneActionsCount = s.actions.filter((_, i) => srvProg.doneActions[String(i)]).length;
 
           let bodyHtml = '';
           if (isOpen) {
@@ -1150,10 +1366,12 @@
                 const scriptKey = `${s.hostname}::${aIdx}`;
                 const showInlineScript = openActionScripts.has(scriptKey);
                 const scriptSummary = describeSingleScript(a.script);
+                const isActionDone = Boolean(srvProg.doneActions[String(aIdx)]);
                 return `
-                <div class="action-item accent-${esc(a.restart_type)}">
+                <div class="action-item accent-${esc(a.restart_type)} ${isActionDone ? 'is-done' : ''}">
                   <div class="action-head">
                     <div class="action-title-wrap">
+                      <input type="checkbox" class="action-check" ${isActionDone ? 'checked' : ''} onchange="toggleActionDone('${hostAttr}', '${aIdx}', ${s.actions.length})" title="Označit akci jako hotovou" />
                       <span class="action-num">${aIdx + 1}</span>
                       <span class="action-title">${formatRichText(a.title)}</span>
                       <span class="badge badge-${esc(a.restart_type)}">${esc(a.restart_label)}</span>
@@ -1245,10 +1463,18 @@
               `;
             }
 
+            const statusOpts = ['Čeká', 'Rozpracováno', 'Hotovo', 'Čeká na servisní okno', 'False Positive / Výjimka'];
             bodyHtml = `
               <div class="server-body">
+                <div class="status-bar">
+                  <span style="font-size:12px; font-weight:700; color:var(--text-muted);">Stav:</span>
+                  <select onchange="setServerStatus('${hostAttr}', this.value)">
+                    ${statusOpts.map(opt => `<option value="${esc(opt)}" ${srvProg.status === opt ? 'selected' : ''}>${esc(opt)}</option>`).join('')}
+                  </select>
+                  <input type="text" value="${esc(srvProg.note || '')}" placeholder="Poznámka do Excelu (např. Servisní okno 15.12. 22:00 / False Positive)..." oninput="setServerNote('${hostAttr}', this.value)" />
+                </div>
                 <div class="inner-tabs">
-                  <button class="inner-tab ${activeTab === 'steps' ? 'active' : ''}" onclick="setInnerTab('${hostAttr}', 'steps')">Postup krok za krokem (${s.actions.length})</button>
+                  <button class="inner-tab ${activeTab === 'steps' ? 'active' : ''}" onclick="setInnerTab('${hostAttr}', 'steps')">Postup krok za krokem (${doneActionsCount}/${s.actions.length})</button>
                   <button class="inner-tab ${activeTab === 'script' ? 'active' : ''}" onclick="setInnerTab('${hostAttr}', 'script')">PowerShell skript (.ps1)</button>
                   <button class="inner-tab ${activeTab === 'rows' ? 'active' : ''}" onclick="setInnerTab('${hostAttr}', 'rows')">Řádky z Excelu (${s.findings.length})</button>
                 </div>
@@ -1264,9 +1490,10 @@
                   <div class="server-top">
                     <span class="server-host">${esc(s.hostname)}</span>
                     <span class="badge badge-${esc(s.restart_type)}">${esc(s.restart_label)}</span>
-                    <span class="badge badge-neutral">${s.actions.length} ${s.actions.length === 1 ? 'akce' : (s.actions.length < 5 ? 'akce' : 'akcí')}</span>
+                    ${srvProg.status !== 'Čeká' ? `<span class="badge ${statusBadgeClass(srvProg.status)}">${esc(srvProg.status)}</span>` : ''}
+                    <span class="badge badge-neutral">${doneActionsCount}/${s.actions.length} hotovo</span>
                   </div>
-                  <div class="server-summary-line">${esc(shortTopics)}</div>
+                  <div class="server-summary-line">${esc(shortTopics)}${srvProg.note ? ` • 📝 ${esc(srvProg.note)}` : ''}</div>
                 </div>
                 <div class="btn-row" onclick="event.stopPropagation()">
                   <a class="btn btn-secondary btn-sm" href="/api/export/script/${currentJobId}/${encodeURIComponent(s.hostname)}">Stáhnout .ps1</a>

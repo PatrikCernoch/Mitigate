@@ -499,10 +499,33 @@ def _style_header_row(ws, col_widths: List[int]) -> None:
     ws.auto_filter.ref = f"A1:{get_column_letter(len(col_widths))}{ws.max_row}"
 
 
+STATUS_STYLES = {
+    "Hotovo": (
+        PatternFill(start_color="DCFCE7", end_color="DCFCE7", fill_type="solid"),
+        Font(name="Calibri", size=10, bold=True, color="166534"),
+    ),
+    "Rozpracováno": (
+        PatternFill(start_color="DBEAFE", end_color="DBEAFE", fill_type="solid"),
+        Font(name="Calibri", size=10, bold=True, color="1E40AF"),
+    ),
+    "Čeká na servisní okno": (
+        PatternFill(start_color="FFEDD5", end_color="FFEDD5", fill_type="solid"),
+        Font(name="Calibri", size=10, bold=True, color="9A3412"),
+    ),
+    "False Positive / Výjimka": (
+        PatternFill(start_color="E2E8F0", end_color="E2E8F0", fill_type="solid"),
+        Font(name="Calibri", size=10, bold=True, color="334155"),
+    ),
+}
+
+
 def export_excel(
-    results: List[RemediationResult], summaries: List[ServerSummary]
+    results: List[RemediationResult],
+    summaries: List[ServerSummary],
+    progress: Optional[Dict[str, Dict[str, object]]] = None,
 ) -> bytes:
-    """Generate formatted multi-sheet Excel workbook with server summaries and detailed remediations."""
+    """Generate formatted multi-sheet Excel workbook with server summaries, status/notes, and detailed remediations."""
+    progress = progress or {}
     wb = openpyxl.Workbook()
 
     # Sheet 1: Přehled dle serverů
@@ -510,6 +533,8 @@ def export_excel(
     ws_srv.title = "Přehled dle serverů"
     srv_headers = [
         "Hostname",
+        "Stav",
+        "Poznámka",
         "Nálezů celkem",
         "Unikátních akcí",
         "Kategorie",
@@ -521,9 +546,14 @@ def export_excel(
     ws_srv.append(srv_headers)
 
     for srv in summaries:
+        srv_prog = progress.get(srv.hostname, {})
+        status_val = str(srv_prog.get("status") or "Čeká")
+        note_val = str(srv_prog.get("note") or "")
         ws_srv.append(
             [
                 srv.hostname,
+                status_val,
+                note_val,
                 srv.total_findings,
                 srv.unique_actions_count,
                 ", ".join(srv.categories),
@@ -540,12 +570,20 @@ def export_excel(
             cell.alignment = Alignment(vertical="top", wrap_text=True)
             if col_idx == 1:
                 cell.font = BOLD_FONT
-            elif col_idx == 5:
+            elif col_idx == 2:
+                if status_val in STATUS_STYLES:
+                    fill, font = STATUS_STYLES[status_val]
+                    cell.fill = fill
+                    cell.font = font
+                else:
+                    cell.font = BODY_FONT
+                cell.alignment = Alignment(horizontal="center", vertical="top", wrap_text=True)
+            elif col_idx == 7:
                 fill, font = RESTART_STYLES[srv.restart_type]
                 cell.fill = fill
                 cell.font = font
                 cell.alignment = Alignment(horizontal="center", vertical="top", wrap_text=True)
-            elif col_idx == 8:
+            elif col_idx == 10:
                 cell.font = CODE_FONT
             else:
                 cell.font = BODY_FONT
@@ -557,13 +595,15 @@ def export_excel(
         )
         ws_srv.row_dimensions[row_idx].height = min(max(line_count * 14, 36), 340)
 
-    _style_header_row(ws_srv, [22, 14, 15, 28, 24, 34, 58, 72])
+    _style_header_row(ws_srv, [22, 22, 30, 14, 15, 26, 24, 34, 58, 72])
 
     # Sheet 2: Detailní mitigace (řádek po řádku)
     ws_det = wb.create_sheet(title="Detailní mitigace")
     det_headers = [
         "Řádek",
         "Hostname",
+        "Stav serveru",
+        "Poznámka",
         "Problém (vstup)",
         "Umístění souboru",
         "Závažnost",
@@ -582,6 +622,9 @@ def export_excel(
     ws_det.append(det_headers)
 
     for res in results:
+        srv_prog = progress.get(res.hostname, {})
+        status_val = str(srv_prog.get("status") or "Čeká")
+        note_val = str(srv_prog.get("note") or "")
         steps_text = "\n".join(f"• {s}" for s in res.steps) if res.steps else res.description
         refs_text = "\n".join(
             f"{ref['label']}: {ref['url']}" for ref in (res.references or [])
@@ -590,6 +633,8 @@ def export_excel(
             [
                 res.row_number,
                 res.hostname,
+                status_val,
+                note_val,
                 res.problem,
                 res.file_path,
                 res.severity,
@@ -613,12 +658,20 @@ def export_excel(
             cell.alignment = Alignment(vertical="top", wrap_text=True)
             if col_idx == 2:
                 cell.font = BOLD_FONT
-            elif col_idx == 11:
+            elif col_idx == 3:
+                if status_val in STATUS_STYLES:
+                    fill, font = STATUS_STYLES[status_val]
+                    cell.fill = fill
+                    cell.font = font
+                else:
+                    cell.font = BODY_FONT
+                cell.alignment = Alignment(horizontal="center", vertical="top", wrap_text=True)
+            elif col_idx == 13:
                 fill, font = RESTART_STYLES[res.restart_type]
                 cell.fill = fill
                 cell.font = font
                 cell.alignment = Alignment(horizontal="center", vertical="top", wrap_text=True)
-            elif col_idx in (14, 15):
+            elif col_idx in (16, 17):
                 cell.font = CODE_FONT
             else:
                 cell.font = BODY_FONT
@@ -630,7 +683,7 @@ def export_excel(
         )
         ws_det.row_dimensions[row_idx].height = min(max(line_count * 14, 34), 260)
 
-    _style_header_row(ws_det, [8, 20, 36, 36, 13, 20, 14, 30, 22, 18, 24, 34, 52, 56, 68, 52])
+    _style_header_row(ws_det, [8, 20, 22, 28, 36, 36, 13, 20, 14, 30, 22, 18, 24, 34, 52, 56, 68, 52])
 
     # Sheet 3: Statistika & Manuální kontrola
     ws_stat = wb.create_sheet(title="Statistika")
@@ -670,8 +723,10 @@ def export_excel(
     return output.getvalue()
 
 
-def export_scripts_zip(summaries: List[ServerSummary]) -> bytes:
-    """Bundle per-server PowerShell (.ps1) scripts into a ZIP archive (UTF-8 with BOM for PS 5.1)."""
+def export_scripts_zip(
+    summaries: List[ServerSummary], downloader_script: Optional[str] = None
+) -> bytes:
+    """Bundle per-server PowerShell (.ps1) scripts (and optional offline downloader) into a ZIP archive."""
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         readme_lines = [
@@ -681,12 +736,22 @@ def export_scripts_zip(summaries: List[ServerSummary]) -> bytes:
             "Každý .ps1 soubor spusť na příslušném Windows serveru jako Administrátor.",
             "Skripty automaticky ukládají log do C:\\Temp\\Mitigace\\Logs\\",
             "",
-            "Přehled serverů:",
         ]
+        if downloader_script:
+            zf.writestr("00_download_packages.ps1", downloader_script.encode("utf-8-sig"))
+            readme_lines.extend(
+                [
+                    "OFFLINE / DMZ REŽIM:",
+                    "1. Nejprve spusť 00_download_packages.ps1 na počítači s internetem.",
+                    "2. Stažené instalační balíčky zkopíruj na cílový interní share / složku.",
+                    "3. Poté spusť jednotlivé <hostname>_mitigace.ps1 na Windows serverech (bez internetu).",
+                    "",
+                ]
+            )
+        readme_lines.append("Přehled serverů:")
         for srv in summaries:
             safe_name = re.sub(r"[^A-Za-z0-9._-]+", "_", srv.hostname).strip("_") or "server"
             script_filename = f"{safe_name}_mitigace.ps1"
-            # UTF-8 with BOM ensures Windows PowerShell 5.1 renders Czech diacritics cleanly
             zf.writestr(script_filename, srv.combined_script.encode("utf-8-sig"))
             readme_lines.append(
                 f"- {srv.hostname} -> {script_filename} | Akcí: {srv.unique_actions_count} | {srv.restart_label}"

@@ -22,6 +22,7 @@ from app.excel_io import (
     parse_vulnerabilities,
 )
 from app.models import ColumnMapping, RestartType
+from app.offline_mode import build_downloader_script
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
@@ -48,6 +49,12 @@ class AnalyzeRequest(BaseModel):
     severity: Optional[str] = None
     cve: Optional[str] = None
     extra_notes: Optional[str] = None
+    offline_mode: bool = False
+    offline_share: Optional[str] = None
+
+
+class ProgressUpdateRequest(BaseModel):
+    progress: Dict[str, Dict[str, Any]] = Field(default_factory=dict)
 
 
 class CustomRuleRequest(BaseModel):
@@ -154,9 +161,24 @@ async def api_analyze(payload: AnalyzeRequest) -> Dict[str, Any]:
             status_code=400, detail="V souboru nebyly nalezeny žádné datové řádky."
         )
 
-    results, summaries = engine.analyze_all(rows)
+    offline_share = (
+        (payload.offline_share or r"\\fileserver\mitigace").strip()
+        if payload.offline_mode
+        else None
+    )
+    results, summaries = engine.analyze_all(rows, offline_share=offline_share)
+    downloader_script = None
+    offline_packages: List[Dict[str, str]] = []
+    if offline_share:
+        downloader_script, offline_packages = build_downloader_script(
+            [r.rule_id for r in results], offline_share
+        )
+
     job["results"] = results
     job["summaries"] = summaries
+    job["offline_share"] = offline_share
+    job["downloader_script"] = downloader_script
+    job.setdefault("progress", {})
 
     stats = {
         "total_servers": len(summaries),
@@ -267,9 +289,22 @@ async def api_analyze(payload: AnalyzeRequest) -> Dict[str, Any]:
         "filename": job["filename"],
         "stats": stats,
         "cleanup_stats": cleanup_stats,
+        "offline_mode": bool(offline_share),
+        "offline_share": offline_share or "",
+        "offline_packages": offline_packages,
+        "downloader_script": downloader_script or "",
         "servers": servers_json,
         "findings": findings_json,
     }
+
+
+@app.post("/api/progress/{job_id}")
+async def api_save_progress(job_id: str, payload: ProgressUpdateRequest) -> Dict[str, Any]:
+    job = JOBS.get(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Relace nenalezena.")
+    job["progress"] = payload.progress
+    return {"status": "ok", "saved_servers": len(payload.progress)}
 
 
 @app.get("/api/export/excel/{job_id}")
@@ -277,7 +312,9 @@ async def api_export_excel(job_id: str) -> Response:
     job = JOBS.get(job_id)
     if not job or not job.get("results"):
         raise HTTPException(status_code=404, detail="Výsledky analýzy nenalezeny.")
-    xlsx_bytes = export_excel(job["results"], job["summaries"])
+    xlsx_bytes = export_excel(
+        job["results"], job["summaries"], progress=job.get("progress") or {}
+    )
     out_name = f"mitigace_{_safe_filename_stem(job['filename'])}.xlsx"
     return Response(
         content=xlsx_bytes,
@@ -291,12 +328,29 @@ async def api_export_scripts(job_id: str) -> Response:
     job = JOBS.get(job_id)
     if not job or not job.get("summaries"):
         raise HTTPException(status_code=404, detail="Výsledky analýzy nenalezeny.")
-    zip_bytes = export_scripts_zip(job["summaries"])
+    zip_bytes = export_scripts_zip(
+        job["summaries"], downloader_script=job.get("downloader_script")
+    )
     out_name = f"mitigace_skripty_{_safe_filename_stem(job['filename'])}.zip"
     return Response(
         content=zip_bytes,
         media_type="application/zip",
         headers={"Content-Disposition": f'attachment; filename="{out_name}"'},
+    )
+
+
+@app.get("/api/export/downloader/{job_id}")
+async def api_export_downloader(job_id: str) -> Response:
+    job = JOBS.get(job_id)
+    if not job or not job.get("downloader_script"):
+        raise HTTPException(
+            status_code=404,
+            detail="Stahovací skript je dostupný jen v Offline / DMZ režimu.",
+        )
+    return Response(
+        content=job["downloader_script"].encode("utf-8-sig"),
+        media_type="text/plain; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="00_download_packages.ps1"'},
     )
 
 

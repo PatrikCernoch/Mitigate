@@ -167,3 +167,82 @@ def test_qol_dns_fallback_fqdn_merge_and_path_extraction():
     assert cleanup_stats["hostname_from_ip"] == 1
     assert cleanup_stats["path_extracted"] == 1
 
+
+def test_offline_dmz_mode_and_progress_export():
+    client = TestClient(app)
+    sample_res = client.get("/api/sample")
+    inspect_res = client.post(
+        "/api/inspect",
+        files={
+            "file": (
+                "vzor_vulnerability.xlsx",
+                sample_res.content,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            )
+        },
+    )
+    info = inspect_res.json()
+    job_id = info["job_id"]
+    m = info["suggested_mapping"]
+
+    # Analyze in Offline / DMZ mode
+    analyze_res = client.post(
+        "/api/analyze",
+        json={
+            "job_id": job_id,
+            "sheet_name": info["selected_sheet"],
+            "hostname": m["hostname"],
+            "problem": m["problem"],
+            "file_path": m["file_path"],
+            "severity": m["severity"],
+            "cve": m["cve"],
+            "offline_mode": True,
+            "offline_share": r"\\fileserver\mitigace",
+        },
+    )
+    assert analyze_res.status_code == 200
+    data = analyze_res.json()
+    assert data["offline_mode"] is True
+    assert data["offline_share"] == r"\\fileserver\mitigace"
+    assert len(data["offline_packages"]) >= 5
+
+    # Verify Chrome script uses UNC share instead of internet download
+    app01 = next(s for s in data["servers"] if s["hostname"] == "WIN-APP-01")
+    assert r"\\fileserver\mitigace" in app01["combined_script"]
+    assert "GoogleChromeStandaloneEnterprise64.msi" in app01["combined_script"]
+    assert "dl.google.com" not in app01["combined_script"]
+
+    # Verify downloader script endpoint and ZIP inclusion
+    dl_res = client.get(f"/api/export/downloader/{job_id}")
+    assert dl_res.status_code == 200
+    assert "GoogleChromeStandaloneEnterprise64.msi" in dl_res.content.decode("utf-8-sig")
+
+    zip_res = client.get(f"/api/export/scripts/{job_id}")
+    with zipfile.ZipFile(io.BytesIO(zip_res.content), "r") as zf:
+        assert "00_download_packages.ps1" in zf.namelist()
+
+    # Save interactive checklist progress & notes, then export Excel
+    prog_res = client.post(
+        f"/api/progress/{job_id}",
+        json={
+            "progress": {
+                "WIN-APP-01": {
+                    "status": "Hotovo",
+                    "note": "Patchováno v servisním okně",
+                    "doneActions": {"0": True, "1": True, "2": True},
+                }
+            }
+        },
+    )
+    assert prog_res.status_code == 200
+
+    excel_res = client.get(f"/api/export/excel/{job_id}")
+    wb = openpyxl.load_workbook(io.BytesIO(excel_res.content))
+    ws_srv = wb["Přehled dle serverů"]
+    headers = [cell.value for cell in ws_srv[1]]
+    assert "Stav" in headers and "Poznámka" in headers
+    assert ws_srv.cell(row=2, column=1).value == "WIN-APP-01"
+    assert ws_srv.cell(row=2, column=2).value == "Hotovo"
+    assert ws_srv.cell(row=2, column=3).value == "Patchováno v servisním okně"
+
+

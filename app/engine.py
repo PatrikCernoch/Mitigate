@@ -14,6 +14,7 @@ from app.models import (
     ServerSummary,
     VulnerabilityRow,
 )
+from app.offline_mode import get_offline_override
 
 BASE_DIR = Path(__file__).resolve().parent
 BUILTIN_RULES_PATH = BASE_DIR / "rules_data.json"
@@ -191,7 +192,9 @@ class RemediationEngine:
             rendered = rendered.replace(key, val)
         return rendered
 
-    def analyze_row(self, row: VulnerabilityRow) -> RemediationResult:
+    def analyze_row(
+        self, row: VulnerabilityRow, offline_share: Optional[str] = None
+    ) -> RemediationResult:
         all_text = " ".join([row.problem, row.file_path, row.cve, row.extra_notes])
         cves = _extract_unique(CVE_PATTERN, all_text)
         kbs = _extract_unique(KB_PATTERN, all_text)
@@ -210,15 +213,25 @@ class RemediationEngine:
                 self._render_template(s, row, cves, kbs, for_powershell=False)
                 for s in raw_steps
             ]
-            script = self._render_template(
-                rule["script_template"], row, cves, kbs, for_powershell=True
+            offline_override = (
+                get_offline_override(rule["id"], offline_share)
+                if offline_share
+                else None
             )
-            raw_oneliner = (rule.get("oneliner") or "").strip()
-            oneliner = (
-                self._render_template(raw_oneliner, row, cves, kbs, for_powershell=True)
-                if raw_oneliner
-                else ""
-            )
+            if offline_override:
+                script, oneliner = offline_override
+            else:
+                script = self._render_template(
+                    rule["script_template"], row, cves, kbs, for_powershell=True
+                )
+                raw_oneliner = (rule.get("oneliner") or "").strip()
+                oneliner = (
+                    self._render_template(
+                        raw_oneliner, row, cves, kbs, for_powershell=True
+                    )
+                    if raw_oneliner
+                    else ""
+                )
             references = _build_references(rule.get("references") or [], kbs, cves)
             return RemediationResult(
                 row_number=row.row_number,
@@ -289,9 +302,11 @@ class RemediationEngine:
         )
 
     def analyze_all(
-        self, rows: List[VulnerabilityRow]
+        self,
+        rows: List[VulnerabilityRow],
+        offline_share: Optional[str] = None,
     ) -> Tuple[List[RemediationResult], List[ServerSummary]]:
-        results = [self.analyze_row(row) for row in rows]
+        results = [self.analyze_row(row, offline_share=offline_share) for row in rows]
         summaries = self._build_server_summaries(results)
         return results, summaries
 

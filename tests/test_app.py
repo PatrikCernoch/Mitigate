@@ -333,8 +333,13 @@ def test_customer_excel_export_exact_format(tmp_path: Path, monkeypatch):
     assert cust_res.status_code == 200
     wb = openpyxl.load_workbook(io.BytesIO(cust_res.content))
 
-    # 1. Exact 3 sheet names
+    # 1. Exact 3 sheet names & native Excel tables with row stripes + filters
     assert wb.sheetnames == ["Report", "Remediation Summary", "Product Breakdown"]
+    assert "VulnerabilityReport" in wb["Report"].tables
+    assert wb["Report"].tables["VulnerabilityReport"].tableStyleInfo.showRowStripes is True
+    assert "RemediationBucketSummary" in wb["Remediation Summary"].tables
+    assert "RemediationPluginDetails" in wb["Remediation Summary"].tables
+    assert "ReportProductBreakdown" in wb["Product Breakdown"].tables
 
     # 2. Exact 17 headers on Report
     ws_rep = wb["Report"]

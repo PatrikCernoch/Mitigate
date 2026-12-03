@@ -10,6 +10,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 import openpyxl
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
+from openpyxl.worksheet.table import Table, TableStyleInfo
 
 from app.models import RemediationResult, RestartType, ServerSummary
 
@@ -727,14 +728,45 @@ def _normalize_severity_display(sev: str) -> str:
     return mapping.get(s.lower(), s)
 
 
-def _style_header_row(ws: Any, row_idx: int, col_count: int) -> None:
-    ws.row_dimensions[row_idx].height = 24
+def _style_header_row(
+    ws: Any,
+    row_idx: int,
+    col_count: int,
+    *,
+    horizontal: Optional[str] = "center",
+    wrap_text: bool = False,
+    height: Optional[float] = None,
+) -> None:
+    if height is not None:
+        ws.row_dimensions[row_idx].height = height
     for col in range(1, col_count + 1):
         cell = ws.cell(row=row_idx, column=col)
         cell.font = FONT_HEADER
         cell.fill = HEADER_GREEN_FILL
-        cell.alignment = Alignment(horizontal="left", vertical="center", wrap_text=True)
+        cell.alignment = Alignment(horizontal=horizontal, vertical="center", wrap_text=wrap_text)
         cell.border = THIN_BORDER
+
+
+def _add_excel_table(
+    ws: Any,
+    name: str,
+    start_row: int,
+    end_row: int,
+    col_count: int,
+) -> None:
+    """Attach a native Excel Table with auto-filter dropdowns and alternating row stripes."""
+    if end_row <= start_row:
+        return
+    ref = f"A{start_row}:{get_column_letter(col_count)}{end_row}"
+    tbl = Table(displayName=name, ref=ref)
+    tbl.tableStyleInfo = TableStyleInfo(
+        name="TableStyleMedium2",
+        showFirstColumn=False,
+        showLastColumn=False,
+        showRowStripes=True,
+        showColumnStripes=False,
+    )
+    ws.add_table(tbl)
 
 
 def export_customer_excel(
@@ -842,12 +874,8 @@ def export_customer_excel(
         for col in range(1, len(REPORT_HEADERS) + 1):
             c = ws_rep.cell(row=idx, column=col)
             c.font = FONT_BODY
-            c.border = THIN_BORDER
-            c.alignment = Alignment(
-                vertical="top",
-                wrap_text=(col in (6, 9, 12, 13, 14)),
-            )
 
+    _add_excel_table(ws_rep, "VulnerabilityReport", 1, ws_rep.max_row, len(REPORT_HEADERS))
     ws_rep.freeze_panes = "A2"
     report_widths = {
         1: 42.7,
@@ -920,16 +948,12 @@ def export_customer_excel(
         for col_idx, val in enumerate(row_vals, start=1):
             c = ws_sum.cell(row=r_idx, column=col_idx, value=val)
             c.font = FONT_BODY
-            c.border = THIN_BORDER
-            c.alignment = Alignment(
-                horizontal="right" if col_idx >= 3 else "left",
-                vertical="center",
-            )
+
+    _add_excel_table(ws_sum, "RemediationBucketSummary", 2, 9, len(OVERVIEW_HEADERS))
 
     # Rows 10-11 empty
     # Section 2 title (Row 12)
     ws_sum.cell(row=12, column=1, value="Plugin remediation detail").font = FONT_SECTION
-    ws_sum.row_dimensions[12].height = 22
 
     # Section 2 headers (Row 13)
     for col_idx, h in enumerate(DETAIL_HEADERS, start=1):
@@ -1005,13 +1029,8 @@ def export_customer_excel(
         for col_idx, val in enumerate(row_vals, start=1):
             c = ws_sum.cell(row=r_idx, column=col_idx, value=val)
             c.font = FONT_BODY
-            c.border = THIN_BORDER
-            c.alignment = Alignment(
-                horizontal="right" if col_idx in (7, 8) else "left",
-                vertical="top",
-                wrap_text=(col_idx in (4, 5, 9, 18)),
-            )
 
+    _add_excel_table(ws_sum, "RemediationPluginDetails", 13, 13 + len(detail_entries), len(DETAIL_HEADERS))
     ws_sum.freeze_panes = "A14"
     summary_widths = {
         1: 42.0,
@@ -1043,15 +1062,15 @@ def export_customer_excel(
 
     # Row 1: Title
     ws_pb.cell(row=1, column=1, value="Product Breakdown").font = FONT_TITLE
-    ws_pb.row_dimensions[1].height = 24
+    ws_pb.row_dimensions[1].height = 26.0
 
     # Row 2: Blue explanatory banner across A2:J2
     ws_pb.merge_cells("A2:J2")
     note_cell = ws_pb.cell(row=2, column=1, value=BREAKDOWN_NOTE)
     note_cell.font = FONT_NOTE
     note_cell.fill = NOTE_BLUE_FILL
-    note_cell.alignment = Alignment(horizontal="left", vertical="center", wrap_text=True)
-    ws_pb.row_dimensions[2].height = 34
+    note_cell.alignment = Alignment(horizontal=None, vertical="center", wrap_text=True)
+    ws_pb.row_dimensions[2].height = 42.0
     for col_idx in range(1, len(BREAKDOWN_HEADERS) + 1):
         ws_pb.cell(row=2, column=col_idx).fill = NOTE_BLUE_FILL
 
@@ -1059,7 +1078,7 @@ def export_customer_excel(
     # Row 4: Green headers
     for col_idx, h in enumerate(BREAKDOWN_HEADERS, start=1):
         ws_pb.cell(row=4, column=col_idx, value=h)
-    _style_header_row(ws_pb, 4, len(BREAKDOWN_HEADERS))
+    _style_header_row(ws_pb, 4, len(BREAKDOWN_HEADERS), horizontal=None, wrap_text=True, height=34.0)
 
     # Group all findings by plugin (Plugin ID if present, else normalized Problem)
     by_plugin: Dict[str, List[RemediationResult]] = defaultdict(list)
@@ -1160,14 +1179,14 @@ def export_customer_excel(
             for col_idx, val in enumerate(row_vals, start=1):
                 c = ws_pb.cell(row=pb_row_idx, column=col_idx, value=val)
                 c.font = FONT_BODY
-                c.border = THIN_BORDER
-                c.alignment = Alignment(
-                    horizontal="right" if col_idx in (1, 6, 7) else "left",
-                    vertical="top",
-                    wrap_text=(col_idx in (4, 8)),
-                )
+                c.alignment = Alignment(vertical="top", wrap_text=True)
+            path_lines = (paths_text.count("\n") + 1) if paths_text else 1
+            name_lines = max(1, (len(first.problem) // 44) + 1)
+            eff_lines = max(path_lines, name_lines)
+            ws_pb.row_dimensions[pb_row_idx].height = max(53.0, eff_lines * 15.0 + 23.0)
             pb_row_idx += 1
 
+    _add_excel_table(ws_pb, "ReportProductBreakdown", 4, pb_row_idx - 1, len(BREAKDOWN_HEADERS))
     ws_pb.freeze_panes = "C5"
     pb_widths = {
         1: 12.7,

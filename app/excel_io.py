@@ -381,12 +381,57 @@ def _extract_sheet_rows(ws) -> Tuple[List[str], List[Dict[str, str]]]:
     return headers, parsed_rows
 
 
+OS_COL_HINTS = [
+    "operating system",
+    "os",
+    "os name",
+    "platform",
+    "operační systém",
+    "operacni system",
+]
+
+WIN_SERVER_RE = re.compile(
+    r"windows\s*(?:nt\s*)?(?:server|2008|2012|2016|2019|2022|2025)\b",
+    re.IGNORECASE,
+)
+
+NON_WINDOWS_HINT_RE = re.compile(
+    r"\b(?:ubuntu|debian|red\s*hat|rhel|centos|rocky\s*linux|alma\s*linux|suse|sles|"
+    r"oracle\s*linux|fedora|alpine|linux\s*kernel|vmware\s*esxi|esxi|macos|os\s*x|"
+    r"solaris|aix|hp-ux|freebsd|cisco\s*ios|fortios|junos|pan-os)\b",
+    re.IGNORECASE,
+)
+
+
+def _is_windows_server_record(rec: Dict[str, str], problem: str, file_path: str) -> bool:
+    """Return True if the row belongs to a Windows Server (or has no OS info and no non-Windows hints)."""
+    os_val = ""
+    for k, v in rec.items():
+        if not v or not str(v).strip():
+            continue
+        if k.strip().lower() in OS_COL_HINTS:
+            os_val = str(v).strip()
+            break
+
+    if os_val:
+        return bool(WIN_SERVER_RE.search(os_val))
+
+    # No OS column/value present: keep unless it clearly looks like Linux/Unix/network OS
+    combined = f"{problem} {file_path}"
+    if NON_WINDOWS_HINT_RE.search(combined):
+        return False
+    if file_path and file_path.startswith(("/usr/", "/etc/", "/var/", "/opt/", "/bin/", "/sbin/")):
+        return False
+    return True
+
+
 def parse_vulnerabilities(
     content: bytes,
     filename: str,
     mapping: ColumnMapping,
     sheet_name: Optional[str] = None,
     cleanup_stats: Optional[Dict[str, int]] = None,
+    windows_servers_only: bool = True,
 ) -> List[VulnerabilityRow]:
     """Parse spreadsheet rows into VulnerabilityRow objects using ColumnMapping."""
     lower_name = (filename or "").lower()
@@ -407,6 +452,7 @@ def parse_vulnerabilities(
         "hostname_from_unc": 0,
         "fqdn_normalized": 0,
         "path_extracted": 0,
+        "skipped_non_windows_server": 0,
     }
 
     result: List[VulnerabilityRow] = []
@@ -416,6 +462,10 @@ def parse_vulnerabilities(
         severity = rec.get(mapping.severity, "").strip() if mapping.severity else ""
         cve = rec.get(mapping.cve, "").strip() if mapping.cve else ""
         extra = rec.get(mapping.extra_notes, "").strip() if mapping.extra_notes else ""
+
+        if windows_servers_only and not _is_windows_server_record(rec, problem, raw_file_path):
+            stats["skipped_non_windows_server"] += 1
+            continue
 
         file_path, extracted_path = _extract_path_fallback(rec, raw_file_path, extra)
         if extracted_path:

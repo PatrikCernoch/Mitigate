@@ -807,7 +807,11 @@
         <div class="muted" style="margin-bottom: 6px; font-weight: 600;" data-i18n="previewLabel">Náhled dat (prvních 5 řádků):</div>
         <div class="table-wrap" id="previewWrap"></div>
 
-        <div class="btn-row" style="margin-top: 18px;">
+        <div class="btn-row" style="margin-top: 18px; justify-content: space-between;">
+          <label class="toggle-label" style="font-size: 13px;">
+            <input type="checkbox" id="winServersOnlyToggle" checked />
+            <span data-i18n="winServersOnlyLabel">Pouze Windows Servery (odfiltruje Linux, Windows 10/11 a síťové prvky)</span>
+          </label>
           <button class="btn btn-primary" id="analyzeBtn" onclick="runAnalysis()" data-i18n="analyzeBtn">Vygenerovat řešení a skripty</button>
         </div>
       </div>
@@ -1021,6 +1025,7 @@
         lblSeverity: 'Závažnost',
         lblExtra: 'Poznámka / Verze',
         previewLabel: 'Náhled dat (prvních 5 řádků):',
+        winServersOnlyLabel: 'Pouze Windows Servery (odfiltruje Linux, Windows 10/11 a síťové prvky)',
         analyzeBtn: 'Vygenerovat řešení a skripty',
         analyzingBtn: 'Analyzuji...',
         planTitle: 'Plán mitigací',
@@ -1139,6 +1144,7 @@
         lblSeverity: 'Severity',
         lblExtra: 'Notes / Version',
         previewLabel: 'Data preview (first 5 rows):',
+        winServersOnlyLabel: 'Windows Servers only (filters out Linux, Windows 10/11 clients & network devices)',
         analyzeBtn: 'Generate remediation plan & scripts',
         analyzingBtn: 'Analyzing...',
         planTitle: 'Remediation Plan',
@@ -1899,7 +1905,8 @@
             cve: document.getElementById('mapCve').value || null,
             extra_notes: document.getElementById('mapExtra').value || null,
             offline_mode: isRegen ? offlineChecked : false,
-            offline_share: isRegen && offlineChecked ? offlineShare : null
+            offline_share: isRegen && offlineChecked ? offlineShare : null,
+            windows_servers_only: document.getElementById('winServersOnlyToggle') ? document.getElementById('winServersOnlyToggle').checked : true
           })
         });
         const data = await res.json();
@@ -1942,12 +1949,14 @@
       if (!cs) { el.classList.add('hidden'); return; }
       const notes = [];
       if (currentLang === 'en') {
+        if (cs.skipped_non_windows_server > 0) notes.push(`${cs.skipped_non_windows_server}× non-Windows Server row(s) filtered out`);
         if (cs.hostname_from_dns > 0) notes.push(`${cs.hostname_from_dns}× missing hostname resolved from DNS/FQDN`);
         if (cs.hostname_from_ip > 0) notes.push(`${cs.hostname_from_ip}× missing hostname resolved from IP`);
         if (cs.hostname_from_unc > 0) notes.push(`${cs.hostname_from_unc}× hostname extracted from UNC path`);
         if (cs.fqdn_normalized > 0) notes.push(`${cs.fqdn_normalized}× FQDN normalized to short hostname`);
         if (cs.path_extracted > 0) notes.push(`${cs.path_extracted}× file path extracted from text`);
       } else {
+        if (cs.skipped_non_windows_server > 0) notes.push(`${cs.skipped_non_windows_server}× řádků odfiltrováno (nejsou Windows Server)`);
         if (cs.hostname_from_dns > 0) notes.push(`${cs.hostname_from_dns}× doplněn chybějící hostname z DNS/FQDN`);
         if (cs.hostname_from_ip > 0) notes.push(`${cs.hostname_from_ip}× doplněn chybějící hostname z IP`);
         if (cs.hostname_from_unc > 0) notes.push(`${cs.hostname_from_unc}× vytažen hostname z UNC cesty`);

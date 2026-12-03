@@ -458,4 +458,34 @@ def test_customer_excel_export_exact_format(tmp_path: Path, monkeypatch):
     assert "Not detected from Plugin Output" in owners
 
 
+def test_windows_servers_only_filter():
+    from app.excel_io import parse_vulnerabilities
+    from app.models import ColumnMapping
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.append(["Hostname", "Plugin name", "Plugin Output", "Operating system"])
+    ws.append(["WIN-SRV-01", "Mozilla Firefox < 153.0", r"C:\Program Files\Mozilla Firefox", "Microsoft Windows Server 2019 Standard Build 17763"])
+    ws.append(["WIN-SRV-02", "7-Zip Outdated", r"C:\Program Files\7-Zip\7z.exe", "Microsoft Windows Server 2022 Datacenter"])
+    ws.append(["WIN11-PC01", "Google Chrome Outdated", r"C:\Program Files\Google\Chrome\Application\chrome.exe", "Microsoft Windows 11 Pro"])
+    ws.append(["LNX-APP-01", "OpenSSL Vulnerability", "/usr/lib/x86_64-linux-gnu/libssl.so", "Ubuntu 22.04.4 LTS"])
+    ws.append(["RHEL-DB-01", "Red Hat Kernel Update", "", "Red Hat Enterprise Linux 8.9"])
+    ws.append(["ESXI-HOST-01", "VMware ESXi Update", "", "VMware ESXi 8.0"])
+
+    buf = io.BytesIO()
+    wb.save(buf)
+
+    stats = {}
+    rows = parse_vulnerabilities(
+        buf.getvalue(),
+        "mixed_os.xlsx",
+        ColumnMapping(hostname="Hostname", problem="Plugin name", file_path="Plugin Output"),
+        cleanup_stats=stats,
+        windows_servers_only=True,
+    )
+    assert [r.hostname for r in rows] == ["WIN-SRV-01", "WIN-SRV-02"]
+    assert stats["skipped_non_windows_server"] == 4
+
+
+
 

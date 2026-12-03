@@ -53,6 +53,7 @@ class AnalyzeRequest(BaseModel):
     offline_mode: bool = False
     offline_share: Optional[str] = None
     auto_learn: bool = True
+    windows_servers_only: bool = True
 
 
 class ProgressUpdateRequest(BaseModel):
@@ -154,11 +155,17 @@ async def api_analyze(payload: AnalyzeRequest) -> Dict[str, Any]:
             mapping,
             payload.sheet_name,
             cleanup_stats=cleanup_stats,
+            windows_servers_only=payload.windows_servers_only,
         )
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Chyba parsování: {exc}") from exc
 
     if not rows:
+        if payload.windows_servers_only and cleanup_stats.get("skipped_non_windows_server", 0) > 0:
+            raise HTTPException(
+                status_code=400,
+                detail=f"V souboru nebyly nalezeny žádné Windows Servery (přeskočeno {cleanup_stats['skipped_non_windows_server']} řádků s jiným OS).",
+            )
         raise HTTPException(
             status_code=400, detail="V souboru nebyly nalezeny žádné datové řádky."
         )

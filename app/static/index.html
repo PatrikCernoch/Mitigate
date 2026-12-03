@@ -405,19 +405,76 @@
       padding: 10px 16px; border-radius: 8px; font-size: 13px; font-weight: 600;
       box-shadow: 0 8px 24px rgba(0,0,0,0.45); z-index: 99;
     }
+
+    /* Easter Egg: Matrix / Hacker Mode */
+    body.matrix-mode {
+      --bg: #020802;
+      --surface: #051405;
+      --surface-2: #081e08;
+      --surface-hover: #0d2b0d;
+      --border: #14532d;
+      --text: #4ade80;
+      --text-soft: #86efac;
+      --text-muted: #22c55e;
+      --primary: #16a34a;
+      --primary-hover: #15803d;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    body.matrix-mode::after {
+      content: "";
+      position: fixed; inset: 0; pointer-events: none; z-index: 90;
+      background: repeating-linear-gradient(
+        0deg, rgba(0, 255, 65, 0.03) 0px, rgba(0, 255, 65, 0.03) 1px,
+        transparent 1px, transparent 3px
+      );
+    }
+    body.matrix-mode header { background: #010a01; }
+    body.matrix-mode .brand-icon { background: #16a34a; box-shadow: 0 0 12px #22c55e; }
+
+    /* Easter Egg: BSOD overlay */
+    .bsod-overlay {
+      position: fixed; inset: 0; z-index: 999;
+      background: #0078d7; color: #fff;
+      font-family: "Segoe UI", -apple-system, sans-serif;
+      padding: 8vh 10vw;
+      display: flex; flex-direction: column; justify-content: center;
+      cursor: pointer;
+    }
+    .bsod-face { font-size: 104px; font-weight: 300; line-height: 1; margin-bottom: 24px; }
+    .bsod-text { font-size: 24px; font-weight: 300; max-width: 760px; margin-bottom: 24px; line-height: 1.4; }
+    .bsod-pct { font-size: 22px; font-weight: 300; margin-bottom: 32px; }
+    .bsod-code { font-size: 14px; opacity: 0.9; line-height: 1.7; font-family: ui-monospace, Consolas, monospace; }
+
+    /* Easter Egg: Confetti particle */
+    .confetti-bit {
+      position: fixed; top: -10px; width: 8px; height: 8px;
+      border-radius: 2px; z-index: 998; pointer-events: none;
+      animation: confettiFall 1.8s ease-out forwards;
+    }
+    @keyframes confettiFall {
+      0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(95vh) rotate(540deg); opacity: 0; }
+    }
+    .egg-banner {
+      background: rgba(59, 130, 246, 0.12);
+      border: 1px dashed rgba(96, 165, 250, 0.5);
+      border-radius: 10px; padding: 14px 18px; margin-bottom: 14px;
+      font-size: 13.5px; color: #dbeafe;
+    }
   </style>
 </head>
 <body>
   <header>
     <div class="brand">
-      <div class="brand-icon">MV</div>
+      <div class="brand-icon" id="brandLogo" style="cursor:pointer; user-select:none;" title="Mitigace Vulnerabilit">MV</div>
       <div>
-        <h1>Mitigace Vulnerabilit</h1>
+        <h1 id="appTitle">Mitigace Vulnerabilit</h1>
         <div class="brand-sub">Windows Server • Excel → jasný postup, restarty a PowerShell skripty</div>
       </div>
     </div>
     <div class="nav-right">
-      <span class="pill-offline">100 % lokální</span>
+      <button class="nav-btn hidden" id="exitMatrixBtn" onclick="toggleMatrixMode()" style="border-color:#22c55e; color:#4ade80;">Exit Matrix</button>
+      <span class="pill-offline" id="offlinePill" style="cursor:pointer; user-select:none;">100 % lokální</span>
       <button class="nav-btn active" id="tabAnalyzeBtn" onclick="switchTab('analyze')">Analýza</button>
       <button class="nav-btn" id="tabRulesBtn" onclick="switchTab('rules')">Pravidla</button>
     </div>
@@ -522,6 +579,7 @@
           </div>
         </div>
 
+        <div id="cleanupBar" class="egg-banner hidden" style="margin-bottom:14px;"></div>
         <div class="stats-grid" id="statsGrid"></div>
 
         <div class="toolbar">
@@ -614,6 +672,20 @@
   </main>
 
   <div id="toast" class="toast hidden"></div>
+
+  <div id="bsodOverlay" class="bsod-overlay hidden" onclick="closeBsod()">
+    <div class="bsod-face">:(</div>
+    <div class="bsod-text">
+      Tvůj Windows Server narazil na kritický problém při pátečním patchování v 16:55.
+      Sbíráme výmluvy pro manažera a pak ho raději nerestartujeme (protože jsi použil <code>/norestart</code>).
+    </div>
+    <div class="bsod-pct"><span id="bsodPct">0</span> % dokončeno</div>
+    <div class="bsod-code">
+      Stop code: PATCH_ON_FRIDAY_EXCEPTION<br/>
+      What failed: chrome_update_on_prod_dc.sys<br/><br/>
+      <span style="opacity:0.75;">(Klikni kamkoliv nebo stiskni Esc pro návrat do reality)</span>
+    </div>
+  </div>
 
   <script>
     let currentJobId = null;
@@ -899,6 +971,7 @@
         document.getElementById('resultSubtitle').textContent =
           `${data.filename} • ${data.stats.total_servers} serverů • ${data.stats.total_findings} nálezů${manualNote}`;
 
+        renderCleanupBar(data.cleanup_stats);
         renderStats(data.stats);
         renderResults();
         setStep(3);
@@ -907,6 +980,20 @@
       } finally {
         btn.disabled = false; btn.textContent = 'Vygenerovat řešení a skripty';
       }
+    }
+
+    function renderCleanupBar(cs) {
+      const el = document.getElementById('cleanupBar');
+      if (!cs) { el.classList.add('hidden'); return; }
+      const notes = [];
+      if (cs.hostname_from_dns > 0) notes.push(`${cs.hostname_from_dns}× doplněn chybějící hostname z DNS/FQDN`);
+      if (cs.hostname_from_ip > 0) notes.push(`${cs.hostname_from_ip}× doplněn chybějící hostname z IP`);
+      if (cs.hostname_from_unc > 0) notes.push(`${cs.hostname_from_unc}× vytažen hostname z UNC cesty`);
+      if (cs.fqdn_normalized > 0) notes.push(`${cs.fqdn_normalized}× sjednoceno FQDN na krátký hostname`);
+      if (cs.path_extracted > 0) notes.push(`${cs.path_extracted}× automaticky vytažena cesta souboru z textu`);
+      if (!notes.length) { el.classList.add('hidden'); return; }
+      el.innerHTML = `✨ <strong>Automatické vyčištění dat:</strong> ${notes.join(' • ')}`;
+      el.classList.remove('hidden');
     }
 
     function filterByStat(val) {
@@ -991,9 +1078,10 @@
       const rf = document.getElementById('restartFilter').value;
 
       if (currentResultView === 'servers') {
+        const eggBanner = getSearchEasterEgg(q);
         const filtered = analysisData.servers.filter(s => {
           if (rf !== 'ALL' && s.restart_type !== rf) return false;
-          if (!q) return true;
+          if (!q || eggBanner) return true;
           const hay = (s.hostname + ' ' + s.action_summary + ' ' + s.categories.join(' ')).toLowerCase();
           return hay.includes(q);
         });
@@ -1002,7 +1090,7 @@
             '<div class="card muted">Žádné servery neodpovídají zvolenému filtru.</div>';
           return;
         }
-        document.getElementById('serversView').innerHTML = filtered.map(s => {
+        document.getElementById('serversView').innerHTML = (eggBanner || '') + filtered.map(s => {
           const isOpen = openServers.has(s.hostname);
           const activeTab = serverInnerTabs[s.hostname] || 'steps';
           const shortTopics = s.actions.map(a => a.title.split('–')[0].trim()).join(' • ');
@@ -1234,6 +1322,118 @@
         loadRules();
       } catch (err) {
         showError(err.message);
+      }
+    }
+
+    // --- Easter Eggs ---
+    function getSearchEasterEgg(q) {
+      if (!q) return '';
+      if (q === 'coffee' || q === 'kafe') {
+        return '<div class="egg-banner">☕ <strong>HTTP 418: I\'m a teapot</strong> — Dej si kafe, ty servery nikam neutečou (pokud nebeží Print Spooler).</div>';
+      }
+      if (q === 'sudo') {
+        return '<div class="egg-banner">🪟 <strong>Tady jsi na Windows Serveru, kamaráde.</strong> <code>sudo</code> nepomůže — tady vládne pravý klik → <em>Spustit jako správce</em>.</div>';
+      }
+      if (q === 'friday' || q === 'patek' || q === 'pátek') {
+        return '<div class="egg-banner">🚨 <strong>Read-Only Friday!</strong> Pravidlo č. 1: Žádné restarty produkce v pátek po 14:00.</div>';
+      }
+      if (q === 'reboot') {
+        return '<div class="egg-banner">🔄 <strong>Plánuješ restart OS?</strong> Nezapomeň nejdřív napsat uživatelům do Teams: <em>„Bude to výpadek jen na 2 minutky.“</em></div>';
+      }
+      return '';
+    }
+
+    // 1. 5x click on MV logo -> BSOD
+    let logoClicks = 0, logoTimer = null, bsodInterval = null;
+    document.getElementById('brandLogo').addEventListener('click', () => {
+      logoClicks++;
+      clearTimeout(logoTimer);
+      logoTimer = setTimeout(() => { logoClicks = 0; }, 1400);
+      if (logoClicks >= 5) {
+        logoClicks = 0;
+        openBsod();
+      }
+    });
+
+    function openBsod() {
+      const el = document.getElementById('bsodOverlay');
+      const pctEl = document.getElementById('bsodPct');
+      el.classList.remove('hidden');
+      let pct = 0;
+      pctEl.textContent = '0';
+      clearInterval(bsodInterval);
+      bsodInterval = setInterval(() => {
+        pct = Math.min(100, pct + Math.floor(Math.random() * 19) + 7);
+        pctEl.textContent = String(pct);
+        if (pct >= 100) clearInterval(bsodInterval);
+      }, 320);
+    }
+
+    function closeBsod() {
+      clearInterval(bsodInterval);
+      document.getElementById('bsodOverlay').classList.add('hidden');
+      showToast('Přežil jsi páteční patchování!');
+    }
+
+    // 2. Konami Code -> Matrix / Hacker Mode
+    const konamiSeq = ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a'];
+    let konamiIdx = 0;
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !document.getElementById('bsodOverlay').classList.contains('hidden')) {
+        closeBsod();
+        return;
+      }
+      const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      if (key === konamiSeq[konamiIdx]) {
+        konamiIdx++;
+        if (konamiIdx === konamiSeq.length) {
+          konamiIdx = 0;
+          toggleMatrixMode();
+        }
+      } else {
+        konamiIdx = 0;
+      }
+    });
+
+    function toggleMatrixMode() {
+      const on = document.body.classList.toggle('matrix-mode');
+      document.getElementById('exitMatrixBtn').classList.toggle('hidden', !on);
+      document.getElementById('appTitle').textContent = on ? 'M1T1G4C3 // ROOT_ACCESS' : 'Mitigace Vulnerabilit';
+      showToast(on ? 'Matrix Mode aktivován (Konami Code)' : 'Zpět v normálním režimu');
+    }
+
+    // 3. 3x click on "100 % lokální" pill -> confetti + sysadmin wisdom
+    let pillClicks = 0, pillTimer = null;
+    const sysadminQuotes = [
+      'Ani jeden byte neodešel do cloudu. CISO právě uronilo slzu radosti.',
+      'It\'s always DNS. A když ne DNS, tak zapomenutý Chrome na jump serveru.',
+      'Uptime 412 dní... a pak přišlo úterý s kumulativní aktualizací.',
+      'Záloha před patchem je jako deštník: když ji máš, nic se nerozbije.',
+      '7-Zip v C:\\Users\\admin\\Downloads\\ přežil už tři migrace serveru.'
+    ];
+    document.getElementById('offlinePill').addEventListener('click', () => {
+      pillClicks++;
+      clearTimeout(pillTimer);
+      pillTimer = setTimeout(() => { pillClicks = 0; }, 1000);
+      if (pillClicks >= 3) {
+        pillClicks = 0;
+        launchConfetti();
+        const quote = sysadminQuotes[Math.floor(Math.random() * sysadminQuotes.length)];
+        showToast(quote);
+      }
+    });
+
+    function launchConfetti() {
+      const colors = ['#38bdf8', '#4ade80', '#fbbf24', '#f87171', '#c084fc'];
+      for (let i = 0; i < 36; i++) {
+        const bit = document.createElement('div');
+        bit.className = 'confetti-bit';
+        bit.style.left = (Math.random() * 100) + 'vw';
+        bit.style.background = colors[i % colors.length];
+        bit.style.animationDuration = (1.1 + Math.random() * 1.1) + 's';
+        bit.style.animationDelay = (Math.random() * 0.25) + 's';
+        document.body.appendChild(bit);
+        setTimeout(() => bit.remove(), 2400);
       }
     }
   </script>

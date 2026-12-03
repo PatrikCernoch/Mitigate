@@ -121,6 +121,112 @@ COLUMN_SYNONYMS: Dict[str, List[str]] = {
     ],
 }
 
+DNS_FALLBACK_HEADERS = (
+    "dns",
+    "dns name",
+    "fqdn",
+    "host fqdn",
+    "netbios",
+    "netbios name",
+    "computer name",
+    "device name",
+    "hostname",
+    "host name",
+    "server name",
+    "asset",
+    "asset name",
+)
+
+IP_FALLBACK_HEADERS = (
+    "ip",
+    "ip address",
+    "ipv4",
+    "host ip",
+    "ip adresa",
+)
+
+IPV4_RE = re.compile(r"^\d{1,3}(?:\.\d{1,3}){3}$")
+WIN_PATH_RE = re.compile(r"([A-Za-z]:\\[^\r\n\"'<>|*?\t]+)")
+UNC_HOST_RE = re.compile(r"^\\\\([A-Za-z0-9_-]+)\\")
+
+
+def normalize_hostname(raw: str) -> str:
+    """Normalize hostname: strip FQDN domain suffix (unless IPv4) and uppercase."""
+    val = (raw or "").strip()
+    if not val:
+        return ""
+    # Strip protocol or trailing port if present (e.g. https://srv01.corp.local:443)
+    val = re.sub(r"^https?://", "", val, flags=re.IGNORECASE)
+    val = val.split("/")[0].split(":")[0].strip()
+    if not val:
+        return ""
+    if IPV4_RE.match(val):
+        return val
+    # If FQDN (e.g. win-web-02.corp.local), keep short hostname part
+    short = val.split(".")[0].strip()
+    return (short or val).upper()
+
+
+def _resolve_hostname_from_record(
+    rec: Dict[str, str], primary_col: str, file_path: str
+) -> Tuple[str, Optional[str]]:
+    """Return (normalized_hostname, source_note) using primary column, then DNS/FQDN, IP, or UNC path."""
+    primary_raw = (rec.get(primary_col) or "").strip()
+    if primary_raw:
+        norm = normalize_hostname(primary_raw)
+        if norm:
+            # Note if FQDN was normalized to short name
+            note = "fqdn_normalized" if ("." in primary_raw and not IPV4_RE.match(primary_raw)) else None
+            return norm, note
+
+    # 1. Look for DNS / FQDN / NetBIOS columns in the row
+    for col, val in rec.items():
+        if col == primary_col or not val:
+            continue
+        col_norm = _normalize_header(col)
+        if any(key in col_norm for key in DNS_FALLBACK_HEADERS):
+            norm = normalize_hostname(val)
+            if norm:
+                return norm, "dns_fallback"
+
+    # 2. Look for IP address columns
+    for col, val in rec.items():
+        if col == primary_col or not val:
+            continue
+        col_norm = _normalize_header(col)
+        if col_norm in IP_FALLBACK_HEADERS or any(key in col_norm for key in IP_FALLBACK_HEADERS):
+            norm = normalize_hostname(val)
+            if norm:
+                return norm, "ip_fallback"
+
+    # 3. Try UNC path (\\SRV-01\c$\...) in file_path
+    if file_path:
+        unc = UNC_HOST_RE.match(file_path.strip())
+        if unc:
+            return unc.group(1).upper(), "unc_fallback"
+
+    # 4. Last resort: scan any cell for an IPv4 address
+    for col, val in rec.items():
+        if col == primary_col or not val:
+            continue
+        if IPV4_RE.match(val.strip()):
+            return val.strip(), "ip_fallback"
+
+    return "NEZNÁMÝ_SERVER", "missing"
+
+
+def _extract_path_fallback(rec: Dict[str, str], primary_path: str, extra: str) -> Tuple[str, bool]:
+    """If file_path is empty, try extracting a Windows path (C:\\...) from extra notes or Plugin Output."""
+    if primary_path:
+        return primary_path, False
+    for text in [extra] + list(rec.values()):
+        if not text:
+            continue
+        match = WIN_PATH_RE.search(text)
+        if match:
+            return match.group(1).rstrip(".,;) "), True
+    return "", False
+
 
 def _normalize_header(text: str) -> str:
     return re.sub(r"\s+", " ", (text or "").strip().lower())
@@ -280,6 +386,7 @@ def parse_vulnerabilities(
     filename: str,
     mapping: ColumnMapping,
     sheet_name: Optional[str] = None,
+    cleanup_stats: Optional[Dict[str, int]] = None,
 ) -> List[VulnerabilityRow]:
     """Parse spreadsheet rows into VulnerabilityRow objects using ColumnMapping."""
     lower_name = (filename or "").lower()
@@ -294,22 +401,43 @@ def parse_vulnerabilities(
         finally:
             wb.close()
 
+    stats = {
+        "hostname_from_dns": 0,
+        "hostname_from_ip": 0,
+        "hostname_from_unc": 0,
+        "fqdn_normalized": 0,
+        "path_extracted": 0,
+    }
+
     result: List[VulnerabilityRow] = []
     for idx, rec in enumerate(raw_rows, start=2):
-        hostname = rec.get(mapping.hostname, "").strip()
         problem = rec.get(mapping.problem, "").strip()
-        file_path = rec.get(mapping.file_path, "").strip() if mapping.file_path else ""
+        raw_file_path = rec.get(mapping.file_path, "").strip() if mapping.file_path else ""
         severity = rec.get(mapping.severity, "").strip() if mapping.severity else ""
         cve = rec.get(mapping.cve, "").strip() if mapping.cve else ""
         extra = rec.get(mapping.extra_notes, "").strip() if mapping.extra_notes else ""
 
-        if not hostname and not problem and not file_path:
+        file_path, extracted_path = _extract_path_fallback(rec, raw_file_path, extra)
+        if extracted_path:
+            stats["path_extracted"] += 1
+
+        hostname, host_source = _resolve_hostname_from_record(rec, mapping.hostname, file_path)
+        if host_source == "dns_fallback":
+            stats["hostname_from_dns"] += 1
+        elif host_source == "ip_fallback":
+            stats["hostname_from_ip"] += 1
+        elif host_source == "unc_fallback":
+            stats["hostname_from_unc"] += 1
+        elif host_source == "fqdn_normalized":
+            stats["fqdn_normalized"] += 1
+
+        if hostname == "NEZNÁMÝ_SERVER" and not problem and not file_path:
             continue
 
         result.append(
             VulnerabilityRow(
                 row_number=idx,
-                hostname=hostname or "NEZNÁMÝ_SERVER",
+                hostname=hostname,
                 problem=problem or "(bez popisu)",
                 file_path=file_path,
                 severity=severity,
@@ -318,6 +446,9 @@ def parse_vulnerabilities(
                 raw_data=rec,
             )
         )
+
+    if cleanup_stats is not None:
+        cleanup_stats.update(stats)
     return result
 
 

@@ -137,9 +137,14 @@ async def api_analyze(payload: AnalyzeRequest) -> Dict[str, Any]:
         cve=payload.cve or None,
         extra_notes=payload.extra_notes or None,
     )
+    cleanup_stats: Dict[str, int] = {}
     try:
         rows = parse_vulnerabilities(
-            job["content"], job["filename"], mapping, payload.sheet_name
+            job["content"],
+            job["filename"],
+            mapping,
+            payload.sheet_name,
+            cleanup_stats=cleanup_stats,
         )
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Chyba parsování: {exc}") from exc
@@ -259,6 +264,7 @@ async def api_analyze(payload: AnalyzeRequest) -> Dict[str, Any]:
         "job_id": payload.job_id,
         "filename": job["filename"],
         "stats": stats,
+        "cleanup_stats": cleanup_stats,
         "servers": servers_json,
         "findings": findings_json,
     }

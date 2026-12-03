@@ -121,3 +121,45 @@ def test_full_api_workflow():
     rules_res = client.get("/api/rules")
     assert rules_res.status_code == 200
     assert rules_res.json()["count"] >= 20
+
+
+def test_qol_dns_fallback_fqdn_merge_and_path_extraction():
+    from app.excel_io import parse_vulnerabilities
+    from app.models import ColumnMapping
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.append(["Hostname", "DNS Name", "IP Address", "Problém", "Umístění souboru", "Plugin Output"])
+    # Missing Hostname -> should pull WIN-WEB-01 from DNS Name
+    ws.append(["", "win-web-01.corp.local", "10.0.0.10", "Google Chrome Outdated", "", r"Path : C:\Program Files\Google\Chrome\Application\chrome.exe"])
+    # FQDN in Hostname -> should normalize to WIN-WEB-01 and merge with row above
+    ws.append(["WIN-WEB-01.corp.local", "", "10.0.0.10", "7-Zip Outdated", r"C:\Program Files\7-Zip\7z.exe", ""])
+    # Missing Hostname & DNS -> should fall back to IP Address
+    ws.append(["", "", "10.0.0.99", "SMBv1 Enabled", "", ""])
+
+    buf = io.BytesIO()
+    wb.save(buf)
+
+    cleanup_stats = {}
+    rows = parse_vulnerabilities(
+        buf.getvalue(),
+        "test.xlsx",
+        ColumnMapping(
+            hostname="Hostname",
+            problem="Problém",
+            file_path="Umístění souboru",
+            extra_notes="Plugin Output",
+        ),
+        cleanup_stats=cleanup_stats,
+    )
+
+    assert len(rows) == 3
+    assert rows[0].hostname == "WIN-WEB-01"
+    assert rows[0].file_path == r"C:\Program Files\Google\Chrome\Application\chrome.exe"
+    assert rows[1].hostname == "WIN-WEB-01"
+    assert rows[2].hostname == "10.0.0.99"
+    assert cleanup_stats["hostname_from_dns"] == 1
+    assert cleanup_stats["fqdn_normalized"] == 1
+    assert cleanup_stats["hostname_from_ip"] == 1
+    assert cleanup_stats["path_extracted"] == 1
+

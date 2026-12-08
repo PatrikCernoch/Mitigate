@@ -2190,6 +2190,30 @@
     // =========================================================================
     let agentHistory = [];
     let agentBusy = false;
+    let agentPersona = null; // null | 'holly' | 'bofh'
+
+    const BOFH_EXCUSES = [
+      'Sluneční erupce zohýbaly bity v SMBv1 paketu. Restart serveru odložen na neurčito.',
+      'Čekáme na schválení CAB výboru ze třetího čtvrtletí roku 2019.',
+      'Pokud teď restartujeme tenhle SQL server, účtárna přijde o sdílený Excel z roku 2004.',
+      'Server má uptime 914 dní – kdybychom ho restartovali, už si nevzpomene, jak nabootovat.',
+      'Instalátor vyžaduje /norestart, /force, /quiet a obětování jednoho testovacího serveru.',
+      'Všichni jsou mrtví, Dave. Teda kromě té staré Javy 7 v C:\\oracle\\, ta přežije i konec vesmíru.'
+    ];
+
+    function setAgentPersona(p) {
+      agentPersona = p || null;
+      const titleEl = document.querySelector('#agentDrawerBackdrop .agent-head h3 span');
+      if (titleEl) {
+        if (agentPersona === 'holly') {
+          titleEl.textContent = 'Holly (IQ 6000) – Červený trpaslík';
+        } else if (agentPersona === 'bofh') {
+          titleEl.textContent = 'BOFH – Senior Sysadmin Mode';
+        } else {
+          titleEl.textContent = t('agentTitle');
+        }
+      }
+    }
 
     function openAgentDrawer() {
       document.getElementById('agentDrawerBackdrop').classList.remove('hidden');
@@ -2215,6 +2239,7 @@
 
     function resetAgentChat() {
       agentHistory = [];
+      setAgentPersona(null);
       openAgentDrawer();
     }
 
@@ -2294,6 +2319,50 @@
       if (agentBusy) return;
       const inp = document.getElementById('agentInput');
       const text = (inp.value || '').trim();
+      const lower = text.toLowerCase();
+
+      // Hidden Agent Easter Eggs (work even before Ollama reply)
+      if (lower === '/holly' || lower === 'iq 6000' || lower === 'iq6000' || lower === 'smeg') {
+        inp.value = '';
+        setAgentPersona('holly');
+        agentHistory.push({ role: 'user', content: text });
+        agentHistory.push({
+          role: 'assistant',
+          content: '**[JMC RED DWARF // HOLLY ONLINE]**\nDobrý den, Dave. Tady Holly, palubní počítač s **IQ 6000** — což je stejné IQ, jako má 6000 tělocvikářů. Všichni jsou mrtví, Dave, ale ty Windows Servery ještě můžeme opatchovat. Tak na co se koukneme? *(Pro návrat zpět napiš `/normal`.)*'
+        });
+        renderAgentMessages();
+        showToast('Holly (IQ 6000) aktivován!');
+        return;
+      }
+      if (lower === '/bofh') {
+        inp.value = '';
+        setAgentPersona('bofh');
+        agentHistory.push({ role: 'user', content: text });
+        agentHistory.push({
+          role: 'assistant',
+          content: '**[BOFH MODE AKTIVNÍ]**\nDalší pátek, další Excel plný staré Javy a uživatelů s právy lokálního admina. Ukaž, co potřebuješ opatchovat, než někomu „omylem“ vypnu účet v AD. *(Pro návrat zpět napiš `/normal`.)*'
+        });
+        renderAgentMessages();
+        showToast('BOFH Mode aktivován');
+        return;
+      }
+      if (lower === '/excuse') {
+        inp.value = '';
+        agentHistory.push({ role: 'user', content: text });
+        const ex = BOFH_EXCUSES[Math.floor(Math.random() * BOFH_EXCUSES.length)];
+        agentHistory.push({ role: 'assistant', content: `**Generátor sysadmin výmluv:**\n${ex}` });
+        renderAgentMessages();
+        return;
+      }
+      if (lower === '/normal') {
+        inp.value = '';
+        setAgentPersona(null);
+        agentHistory.push({ role: 'user', content: text });
+        agentHistory.push({ role: 'assistant', content: currentLang === 'en' ? 'Back to standard enterprise planning mode.' : 'Zpět ve standardním profesionálním režimu.' });
+        renderAgentMessages();
+        return;
+      }
+
       const model = document.getElementById('agentModelSelect').value;
       if (!text || !model) return;
       try { localStorage.setItem('mitigace_ollama_model', model); } catch (_) {}
@@ -2316,6 +2385,7 @@
             model,
             ollama_url: url,
             lang: currentLang,
+            persona: agentPersona,
           }),
         });
         const data = await res.json();

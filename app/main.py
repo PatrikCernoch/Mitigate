@@ -89,6 +89,7 @@ class AiGenerateRequest(BaseModel):
     model: str = Field(..., min_length=1)
     ollama_url: Optional[str] = None
     lang: str = "cs"
+    persona: Optional[str] = None
 
 
 class AiChatRequest(BaseModel):
@@ -98,6 +99,7 @@ class AiChatRequest(BaseModel):
     model: str = Field(..., min_length=1)
     ollama_url: Optional[str] = None
     lang: str = "cs"
+    persona: Optional[str] = None
 
 
 def _safe_filename_stem(filename: str) -> str:
@@ -518,6 +520,7 @@ async def api_ai_chat(payload: AiChatRequest) -> Dict[str, Any]:
             report_context=report_context,
             base_url=payload.ollama_url,
             lang=payload.lang,
+            persona=payload.persona,
         )
     except Exception as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc

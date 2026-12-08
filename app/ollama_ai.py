@@ -246,12 +246,29 @@ def build_report_context_for_agent(results: List[Any], summaries: List[Any]) -> 
     )
 
 
+PERSONA_PROMPTS: Dict[str, str] = {
+    "holly": (
+        "ROLEPLAY PERSONA: You are Holly, the ship's computer of the mining ship Red Dwarf (Červený trpaslík), "
+        "with an IQ of 6000 (the same IQ as 6000 PE teachers / 6000 tělocvikářů). "
+        "Use dry deadpan British humor, occasionally mention being alone in deep space for 3 million years, "
+        "drop subtle Red Dwarf references ('Všichni jsou mrtví, Dave', 'smeg', 'tělocvikáři'), "
+        "and act slightly absent-minded — BUT always still give accurate, safe, practical Windows Server remediation advice and PowerShell commands."
+    ),
+    "bofh": (
+        "ROLEPLAY PERSONA: You are the legendary BOFH (Bastard Operator From Hell) — a battle-hardened, "
+        "dryly sarcastic senior Windows sysadmin who hates Friday patching, users with local admin rights, and legacy Java. "
+        "Keep the humor witty and workplace-safe, and always still give accurate, safe, practical Windows Server remediation advice and PowerShell commands."
+    ),
+}
+
+
 def chat_with_ollama_agent(
     messages: List[Dict[str, str]],
     model: str,
     report_context: str = "",
     base_url: Optional[str] = None,
     lang: str = "cs",
+    persona: Optional[str] = None,
     timeout: float = 120.0,
 ) -> str:
     """Multi-turn local AI planning & mitigation assistant via Ollama /api/chat."""
@@ -259,11 +276,16 @@ def chat_with_ollama_agent(
     is_en = (lang or "cs").lower().startswith("en")
     reply_lang = "English" if is_en else "Czech"
 
+    persona_block = PERSONA_PROMPTS.get((persona or "").strip().lower(), "")
+    if persona_block:
+        persona_block = "\n\n" + persona_block
+
     system_msg = (
         "You are an expert Windows Server Vulnerability Mitigation & Patch Planning Agent running 100% locally via Ollama. "
         "Help the sysadmin plan remediation waves, prioritize maintenance windows, assess reboot & service impact, "
         "spot risky shared runtimes (.NET, Java, SQL Server), and write safe PowerShell commands (always using /norestart). "
-        f"Always respond concisely, practically, and clearly in {reply_lang}. Use bullet points and PowerShell code blocks where helpful.\n\n"
+        f"Always respond concisely, practically, and clearly in {reply_lang}. Use bullet points and PowerShell code blocks where helpful."
+        f"{persona_block}\n\n"
         f"{report_context}"
     )
 

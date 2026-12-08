@@ -1,729 +1,48 @@
 <!DOCTYPE html>
-<html lang="cs">
+<html lang="cs" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Mitigace Vulnerabilit – Windows Server</title>
-  <style>
-    :root {
-      --bg: #0f172a;
-      --surface: #1e293b;
-      --surface-2: #162033;
-      --surface-hover: #25334a;
-      --border: #334155;
-      --text: #f1f5f9;
-      --text-soft: #cbd5e1;
-      --text-muted: #94a3b8;
-      --primary: #3b82f6;
-      --primary-hover: #2563eb;
-      --green: #16a34a;
-      --green-hover: #15803d;
-      --red: #f87171;
-      --orange: #fb923c;
-      --blue: #38bdf8;
-      --emerald: #4ade80;
-      --radius: 12px;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.55;
-    }
-    header {
-      background: #0b1120;
-      border-bottom: 1px solid var(--border);
-      padding: 14px 24px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 12px;
-      position: sticky;
-      top: 0;
-      z-index: 20;
-    }
-    .brand { display: flex; align-items: center; gap: 12px; }
-    .brand-icon {
-      width: 34px; height: 34px; border-radius: 8px;
-      background: linear-gradient(135deg, #2563eb, #0ea5e9);
-      display: flex; align-items: center; justify-content: center;
-      font-weight: 800; font-size: 14px; color: #fff;
-    }
-    .brand h1 { margin: 0; font-size: 17px; font-weight: 700; }
-    .brand-sub { font-size: 12px; color: var(--text-muted); }
-    .nav-right { display: flex; align-items: center; gap: 8px; }
-    .pill-offline {
-      font-size: 11px; padding: 4px 10px; border-radius: 999px;
-      background: rgba(34, 197, 94, 0.12); color: #86efac;
-      border: 1px solid rgba(34, 197, 94, 0.3);
-    }
-    .nav-btn {
-      background: transparent; color: var(--text-muted);
-      border: 1px solid transparent; padding: 7px 14px; border-radius: 8px;
-      cursor: pointer; font-size: 13px; font-weight: 600;
-    }
-    .nav-btn:hover { color: var(--text); background: var(--surface); }
-    .nav-btn.active { background: var(--surface); color: #fff; border-color: var(--border); }
-
-    /* Language switcher */
-    .lang-switch {
-      display: inline-flex;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 2px;
-      gap: 2px;
-    }
-    .lang-btn {
-      background: transparent;
-      color: var(--text-muted);
-      border: none;
-      padding: 4px 9px;
-      border-radius: 6px;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .lang-btn:hover { color: var(--text); }
-    .lang-btn.active { background: var(--primary); color: #fff; }
-
-    /* Remediation Waves bar */
-    .waves-section { margin-bottom: 16px; }
-    .waves-title {
-      font-size: 12px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: var(--text-muted);
-      margin-bottom: 8px;
-    }
-    .waves-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 10px;
-    }
-    .wave-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-left: 4px solid var(--border);
-      border-radius: 10px;
-      padding: 12px 14px;
-      cursor: pointer;
-      transition: transform 0.12s, border-color 0.15s, background 0.15s;
-      text-align: left;
-    }
-    .wave-card:hover { background: var(--surface-hover); transform: translateY(-1px); }
-    .wave-card.active {
-      background: rgba(59, 130, 246, 0.14);
-      border-color: var(--primary);
-      box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.35);
-    }
-    .wave-card.wave-all { border-left-color: #94a3b8; }
-    .wave-card.wave-noreboot { border-left-color: #22c55e; }
-    .wave-card.wave-reboot { border-left-color: #ef4444; }
-    .wave-card.wave-manual { border-left-color: #f59e0b; }
-    .wave-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
-    .wave-name { font-size: 13.5px; font-weight: 700; color: var(--text); }
-    .wave-count {
-      font-size: 12px;
-      font-weight: 800;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: rgba(15, 23, 42, 0.65);
-      color: var(--text);
-    }
-    .wave-desc { font-size: 11.5px; color: var(--text-muted); line-height: 1.35; }
-
-    /* Vulnerability / Product exclusion filter */
-    .vuln-filter-panel {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px 14px;
-      margin-bottom: 16px;
-    }
-    .vuln-filter-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 10px;
-    }
-    .vuln-filter-title {
-      font-size: 12.5px;
-      font-weight: 700;
-      color: var(--text-soft);
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .vuln-excluded-badge {
-      font-size: 11px;
-      font-weight: 700;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: rgba(248, 113, 113, 0.16);
-      color: #fca5a5;
-      border: 1px solid rgba(248, 113, 113, 0.35);
-    }
-    .vuln-chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 7px;
-    }
-    .vuln-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 5px 10px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      border: 1px solid rgba(59, 130, 246, 0.4);
-      background: rgba(59, 130, 246, 0.12);
-      color: #e2e8f0;
-      transition: all 0.12s;
-      user-select: none;
-    }
-    .vuln-chip:hover { background: rgba(59, 130, 246, 0.22); }
-    .vuln-chip .vc-cnt {
-      font-size: 11px;
-      padding: 1px 6px;
-      border-radius: 999px;
-      background: rgba(15, 23, 42, 0.55);
-      color: #93c5fd;
-    }
-    .vuln-chip.excluded {
-      background: rgba(15, 23, 42, 0.45);
-      border-color: var(--border);
-      color: #64748b;
-      text-decoration: line-through;
-      opacity: 0.72;
-    }
-    .vuln-chip.excluded .vc-cnt { color: #64748b; }
-
-    main { max-width: 1180px; margin: 24px auto; padding: 0 20px 64px; }
-    .hidden { display: none !important; }
-    .muted { color: var(--text-muted); font-size: 13px; }
-
-    /* Stepper */
-    .stepper {
-      display: flex; align-items: center; gap: 10px; margin-bottom: 20px;
-      flex-wrap: wrap;
-    }
-    .step-item {
-      display: flex; align-items: center; gap: 8px;
-      font-size: 13px; font-weight: 600; color: var(--text-muted);
-      padding: 6px 12px; border-radius: 999px;
-      background: transparent; border: 1px solid transparent;
-    }
-    .step-num {
-      width: 22px; height: 22px; border-radius: 50%;
-      background: var(--surface); color: var(--text-muted);
-      display: inline-flex; align-items: center; justify-content: center;
-      font-size: 12px; font-weight: 700;
-    }
-    .step-item.active {
-      color: #fff; background: rgba(59, 130, 246, 0.14);
-      border-color: rgba(59, 130, 246, 0.4);
-    }
-    .step-item.active .step-num { background: var(--primary); color: #fff; }
-    .step-item.done { color: #86efac; }
-    .step-item.done .step-num { background: rgba(34, 197, 94, 0.2); color: #86efac; }
-    .step-sep { color: #475569; font-size: 12px; }
-
-    /* Card */
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 22px;
-      margin-bottom: 18px;
-    }
-    .card h2 { margin: 0 0 6px; font-size: 18px; }
-
-    /* Buttons */
-    button, .btn {
-      display: inline-flex; align-items: center; gap: 6px;
-      padding: 9px 16px; border-radius: 8px; border: none;
-      font-size: 13px; font-weight: 600; cursor: pointer;
-      text-decoration: none; transition: background 0.15s, border-color 0.15s;
-    }
-    .btn-primary { background: var(--primary); color: #fff; }
-    .btn-primary:hover { background: var(--primary-hover); }
-    .btn-success { background: var(--green); color: #fff; }
-    .btn-success:hover { background: var(--green-hover); }
-    .btn-secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
-    .btn-secondary:hover { background: var(--surface-hover); }
-    .btn-ghost { background: transparent; color: var(--text-muted); border: 1px solid var(--border); }
-    .btn-ghost:hover { color: var(--text); background: var(--surface-2); }
-    .btn-sm { padding: 6px 11px; font-size: 12px; }
-    .btn-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-
-    /* Dropzone */
-    .dropzone {
-      border: 2px dashed #475569; border-radius: var(--radius);
-      padding: 46px 20px; text-align: center; cursor: pointer;
-      background: rgba(15, 23, 42, 0.45); transition: all 0.15s;
-      margin-top: 14px;
-    }
-    .dropzone:hover, .dropzone.dragover {
-      border-color: var(--primary); background: rgba(59, 130, 246, 0.08);
-    }
-    .dropzone-title { font-size: 16px; font-weight: 700; margin-bottom: 6px; }
-
-    /* Form fields */
-    .grid-3 {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 14px; margin: 16px 0;
-    }
-    .field label {
-      display: block; font-size: 12px; color: var(--text-soft);
-      margin-bottom: 6px; font-weight: 600;
-    }
-    select, input[type="text"], textarea {
-      width: 100%; background: #0f172a; color: var(--text);
-      border: 1px solid var(--border); border-radius: 8px;
-      padding: 9px 11px; font-size: 13px; font-family: inherit;
-    }
-    textarea { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
-    details.optional-box {
-      background: var(--surface-2); border: 1px solid var(--border);
-      border-radius: 8px; padding: 10px 14px; margin-bottom: 16px;
-    }
-    details.optional-box summary {
-      cursor: pointer; font-size: 13px; font-weight: 600; color: var(--text-muted);
-    }
-
-    /* Stats */
-    .stats-grid {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
-      gap: 12px; margin-bottom: 18px;
-    }
-    .stat-card {
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: 10px; padding: 14px 16px; cursor: pointer;
-      transition: border-color 0.15s, transform 0.1s;
-    }
-    .stat-card:hover { border-color: #64748b; }
-    .stat-card.active-filter { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
-    .stat-label { font-size: 12px; color: var(--text-muted); font-weight: 600; }
-    .stat-val { font-size: 26px; font-weight: 800; margin-top: 4px; }
-    .stat-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
-
-    /* Badges */
-    .badge {
-      display: inline-flex; align-items: center; gap: 5px;
-      padding: 4px 10px; border-radius: 999px;
-      font-size: 11px; font-weight: 700; white-space: nowrap;
-    }
-    .badge-OS_REBOOT { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.45); }
-    .badge-OS_REBOOT_POSSIBLE { background: rgba(249, 115, 22, 0.16); color: #fdba74; border: 1px solid rgba(249, 115, 22, 0.45); }
-    .badge-APP_RESTART { background: rgba(56, 189, 248, 0.15); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.4); }
-    .badge-NONE { background: rgba(34, 197, 94, 0.15); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.4); }
-    .badge-neutral { background: rgba(148, 163, 184, 0.12); color: #cbd5e1; border: 1px solid var(--border); }
-
-    /* Toolbar */
-    .toolbar {
-      display: flex; justify-content: space-between; align-items: center;
-      flex-wrap: wrap; gap: 12px; margin-bottom: 16px;
-    }
-
-    /* Server Accordion Card */
-    .server-card {
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: var(--radius); margin-bottom: 12px; overflow: hidden;
-    }
-    .server-head {
-      padding: 15px 18px; display: flex; justify-content: space-between;
-      align-items: center; flex-wrap: wrap; gap: 12px; cursor: pointer;
-    }
-    .server-head:hover { background: var(--surface-hover); }
-    .server-left { display: flex; flex-direction: column; gap: 5px; }
-    .server-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .server-host {
-      font-size: 16px; font-weight: 800;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    }
-    .server-summary-line { font-size: 13px; color: var(--text-muted); }
-    .chevron { color: var(--text-muted); font-size: 12px; margin-left: 6px; }
-
-    .server-body {
-      border-top: 1px solid var(--border);
-      background: #0f172a;
-      padding: 16px 18px;
-    }
-    .inner-tabs {
-      display: flex; gap: 6px; border-bottom: 1px solid var(--border);
-      padding-bottom: 10px; margin-bottom: 14px; flex-wrap: wrap;
-    }
-    .inner-tab {
-      background: transparent; color: var(--text-muted); border: 1px solid transparent;
-      padding: 6px 12px; border-radius: 7px; font-size: 12px; font-weight: 600; cursor: pointer;
-    }
-    .inner-tab:hover { color: var(--text); background: var(--surface); }
-    .inner-tab.active { background: var(--surface); color: #fff; border-color: var(--border); }
-
-    /* Clean Action Checklist inside server */
-    .action-item {
-      background: var(--surface); border: 1px solid var(--border);
-      border-left: 4px solid var(--border);
-      border-radius: 10px; padding: 14px 16px; margin-bottom: 12px;
-    }
-    .action-item.accent-OS_REBOOT { border-left-color: #ef4444; }
-    .action-item.accent-OS_REBOOT_POSSIBLE { border-left-color: #f97316; }
-    .action-item.accent-APP_RESTART { border-left-color: #38bdf8; }
-    .action-item.accent-NONE { border-left-color: #22c55e; }
-    .action-item:last-child { margin-bottom: 0; }
-    .action-head {
-      display: flex; justify-content: space-between; align-items: center;
-      flex-wrap: wrap; gap: 8px; margin-bottom: 12px;
-    }
-    .action-title-wrap { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .action-num {
-      width: 24px; height: 24px; border-radius: 6px;
-      background: rgba(59, 130, 246, 0.18); color: #93c5fd;
-      display: inline-flex; align-items: center; justify-content: center;
-      font-size: 12px; font-weight: 800;
-    }
-    .action-title { font-size: 15px; font-weight: 700; }
-    .action-steps {
-      list-style: none; margin: 0 0 12px 0; padding: 0;
-      display: flex; flex-direction: column; gap: 7px;
-      color: var(--text-soft); font-size: 13.5px;
-    }
-    .action-steps li {
-      display: flex; align-items: flex-start; gap: 9px; line-height: 1.5;
-    }
-    .step-dot {
-      flex-shrink: 0; margin-top: 2px;
-      width: 18px; height: 18px; border-radius: 50%;
-      background: rgba(148, 163, 184, 0.14); color: var(--text-muted);
-      font-size: 10px; font-weight: 700;
-      display: inline-flex; align-items: center; justify-content: center;
-    }
-
-    /* Inline rich text highlights */
-    .hl-verb { color: #f8fafc; font-weight: 700; }
-    .hl-path {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 12px; color: #7dd3fc;
-      background: rgba(14, 165, 233, 0.12);
-      border: 1px solid rgba(56, 189, 248, 0.25);
-      padding: 1px 6px; border-radius: 5px; word-break: break-all;
-    }
-    .hl-cmd {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 12px; color: #c4b5fd;
-      background: rgba(139, 92, 246, 0.14);
-      border: 1px solid rgba(167, 139, 250, 0.28);
-      padding: 1px 6px; border-radius: 5px;
-    }
-    .hl-kb {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 12px; font-weight: 700; color: #fde68a;
-      background: rgba(245, 158, 11, 0.16);
-      border: 1px solid rgba(251, 191, 36, 0.35);
-      padding: 1px 6px; border-radius: 5px;
-    }
-    .hl-cve {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 11.5px; font-weight: 700; color: #fda4af;
-      background: rgba(244, 63, 94, 0.15);
-      border: 1px solid rgba(251, 113, 133, 0.35);
-      padding: 1px 6px; border-radius: 5px;
-    }
-
-    /* Restart info strip inside action */
-    .restart-strip {
-      display: flex; justify-content: space-between; align-items: center;
-      flex-wrap: wrap; gap: 8px;
-      padding: 8px 12px; border-radius: 7px; font-size: 12.5px;
-      border: 1px solid var(--border);
-    }
-    .restart-strip.rs-OS_REBOOT { background: rgba(239, 68, 68, 0.09); border-color: rgba(239, 68, 68, 0.3); color: #fecaca; }
-    .restart-strip.rs-OS_REBOOT_POSSIBLE { background: rgba(249, 115, 22, 0.09); border-color: rgba(249, 115, 22, 0.3); color: #fed7aa; }
-    .restart-strip.rs-APP_RESTART { background: rgba(56, 189, 248, 0.08); border-color: rgba(56, 189, 248, 0.25); color: #bae6fd; }
-    .restart-strip.rs-NONE { background: rgba(34, 197, 94, 0.08); border-color: rgba(34, 197, 94, 0.25); color: #bbf7d0; }
-
-    /* Script explanation box & PowerShell syntax highlighting */
-    .script-overview {
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: 10px; padding: 14px 16px; margin-bottom: 12px;
-    }
-    .script-overview-title {
-      font-size: 13px; font-weight: 700; color: #f8fafc; margin-bottom: 8px;
-    }
-    .script-facts {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 8px; margin-bottom: 12px;
-    }
-    .script-fact {
-      background: #0f172a; border: 1px solid var(--border);
-      border-radius: 7px; padding: 8px 10px; font-size: 12px; color: var(--text-soft);
-    }
-    .script-fact strong { display: block; color: var(--text-muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.03em; margin-bottom: 2px; }
-    .script-flow {
-      display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px;
-    }
-    .flow-chip {
-      background: rgba(59, 130, 246, 0.14); border: 1px solid rgba(59, 130, 246, 0.32);
-      color: #bfdbfe; padding: 3px 9px; border-radius: 6px; font-weight: 600;
-    }
-    .flow-arrow { color: #64748b; }
-    .inline-script-box { margin-top: 10px; }
-    .oneliner-box {
-      margin-top: 10px;
-      background: #020617;
-      border: 1px solid #1e3a5f;
-      border-radius: 8px;
-      padding: 8px 10px;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .oneliner-tag {
-      flex-shrink: 0;
-      font-size: 10px;
-      font-weight: 800;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      color: #38bdf8;
-      background: rgba(56, 189, 248, 0.12);
-      border: 1px solid rgba(56, 189, 248, 0.3);
-      padding: 3px 7px;
-      border-radius: 5px;
-    }
-    .oneliner-code {
-      flex: 1;
-      overflow-x: auto;
-      white-space: nowrap;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 12px;
-      color: #e2e8f0;
-      padding-bottom: 2px;
-    }
-
-    /* Reference links */
-    .refs-row {
-      margin-top: 10px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px;
-    }
-    .refs-label {
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: var(--text-muted);
-      margin-right: 4px;
-    }
-    .ref-link {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      font-size: 11.5px;
-      font-weight: 600;
-      padding: 3px 9px;
-      border-radius: 6px;
-      text-decoration: none;
-      transition: background 0.15s, border-color 0.15s;
-    }
-    .ref-vendor {
-      color: #bae6fd;
-      background: rgba(14, 165, 233, 0.1);
-      border: 1px solid rgba(56, 189, 248, 0.28);
-    }
-    .ref-vendor:hover { background: rgba(14, 165, 233, 0.22); }
-    .ref-kb {
-      color: #fde68a;
-      background: rgba(245, 158, 11, 0.12);
-      border: 1px solid rgba(251, 191, 36, 0.32);
-    }
-    .ref-kb:hover { background: rgba(245, 158, 11, 0.24); }
-    .ref-cve {
-      color: #fda4af;
-      background: rgba(244, 63, 94, 0.12);
-      border: 1px solid rgba(251, 113, 133, 0.3);
-    }
-    .ref-cve:hover { background: rgba(244, 63, 94, 0.24); }
-
-    /* Code */
-    .code-block {
-      background: #020617; border: 1px solid #1e293b; border-radius: 8px;
-      padding: 14px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 12.5px; line-height: 1.55; white-space: pre-wrap; overflow-x: auto;
-      max-height: 440px; overflow-y: auto; color: #e2e8f0;
-    }
-    .ps-comment { color: #64748b; font-style: italic; }
-    .ps-banner { color: #38bdf8; font-weight: 700; }
-    .ps-string { color: #fcd34d; }
-    .ps-var { color: #67e8f9; }
-    .ps-kw { color: #c084fc; font-weight: 600; }
-    .ps-cmd { color: #60a5fa; }
-
-    /* Tables */
-    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td {
-      padding: 10px 12px; text-align: left;
-      border-bottom: 1px solid var(--border); vertical-align: top;
-    }
-    th { background: #0f172a; color: var(--text-muted); font-size: 12px; font-weight: 600; white-space: nowrap; }
-    tr:last-child td { border-bottom: none; }
-    .bullet-list { margin: 0; padding-left: 16px; color: var(--text-soft); }
-    .bullet-list li { margin-bottom: 3px; }
-
-    .alert-error {
-      background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.45);
-      color: #fecaca; padding: 11px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 13px;
-    }
-    .toast {
-      position: fixed; bottom: 20px; right: 20px; background: #16a34a; color: #fff;
-      padding: 10px 16px; border-radius: 8px; font-size: 13px; font-weight: 600;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.45); z-index: 99;
-    }
-
-    /* Easter Egg: Matrix / Hacker Mode */
-    body.matrix-mode {
-      --bg: #020802;
-      --surface: #051405;
-      --surface-2: #081e08;
-      --surface-hover: #0d2b0d;
-      --border: #14532d;
-      --text: #4ade80;
-      --text-soft: #86efac;
-      --text-muted: #22c55e;
-      --primary: #16a34a;
-      --primary-hover: #15803d;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    }
-    body.matrix-mode::after {
-      content: "";
-      position: fixed; inset: 0; pointer-events: none; z-index: 90;
-      background: repeating-linear-gradient(
-        0deg, rgba(0, 255, 65, 0.03) 0px, rgba(0, 255, 65, 0.03) 1px,
-        transparent 1px, transparent 3px
-      );
-    }
-    body.matrix-mode header { background: #010a01; }
-    body.matrix-mode .brand-icon { background: #16a34a; box-shadow: 0 0 12px #22c55e; }
-
-    /* Easter Egg: BSOD overlay */
-    .bsod-overlay {
-      position: fixed; inset: 0; z-index: 999;
-      background: #0078d7; color: #fff;
-      font-family: "Segoe UI", -apple-system, sans-serif;
-      padding: 8vh 10vw;
-      display: flex; flex-direction: column; justify-content: center;
-      cursor: pointer;
-    }
-    .bsod-face { font-size: 104px; font-weight: 300; line-height: 1; margin-bottom: 24px; }
-    .bsod-text { font-size: 24px; font-weight: 300; max-width: 760px; margin-bottom: 24px; line-height: 1.4; }
-    .bsod-pct { font-size: 22px; font-weight: 300; margin-bottom: 32px; }
-    .bsod-code { font-size: 14px; opacity: 0.9; line-height: 1.7; font-family: ui-monospace, Consolas, monospace; }
-
-    /* Easter Egg: Confetti particle */
-    .confetti-bit {
-      position: fixed; top: -10px; width: 8px; height: 8px;
-      border-radius: 2px; z-index: 998; pointer-events: none;
-      animation: confettiFall 1.8s ease-out forwards;
-    }
-    @keyframes confettiFall {
-      0% { transform: translateY(0) rotate(0deg); opacity: 1; }
-      100% { transform: translateY(95vh) rotate(540deg); opacity: 0; }
-    }
-    .egg-banner {
-      background: rgba(59, 130, 246, 0.12);
-      border: 1px dashed rgba(96, 165, 250, 0.5);
-      border-radius: 10px; padding: 14px 18px; margin-bottom: 14px;
-      font-size: 13.5px; color: #dbeafe;
-    }
-
-    /* Offline / DMZ mode bar */
-    .offline-panel {
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: 10px; padding: 12px 16px; margin-bottom: 16px;
-    }
-    .offline-panel.is-offline {
-      border-color: rgba(245, 158, 11, 0.5);
-      background: rgba(245, 158, 11, 0.06);
-    }
-    .offline-top {
-      display: flex; align-items: center; justify-content: space-between;
-      flex-wrap: wrap; gap: 10px;
-    }
-    .offline-controls {
-      display: flex; align-items: center; flex-wrap: wrap; gap: 10px;
-    }
-    .toggle-label {
-      display: inline-flex; align-items: center; gap: 8px;
-      font-size: 13px; font-weight: 700; cursor: pointer; user-select: none;
-    }
-    .toggle-label input[type="checkbox"] {
-      width: 16px; height: 16px; accent-color: #f59e0b; cursor: pointer;
-    }
-    .pkg-chips {
-      display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px;
-    }
-    .pkg-chip {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 11.5px; padding: 3px 8px; border-radius: 6px;
-      background: rgba(245, 158, 11, 0.14); color: #fde68a;
-      border: 1px solid rgba(251, 191, 36, 0.35);
-    }
-
-    /* Interactive checklist & server status bar */
-    .status-bar {
-      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: 8px; padding: 10px 12px; margin-bottom: 14px;
-    }
-    .status-bar select { width: 200px; padding: 6px 9px; font-size: 12.5px; }
-    .status-bar input[type="text"] { flex: 1; min-width: 220px; padding: 6px 10px; font-size: 12.5px; }
-    .action-check {
-      width: 18px; height: 18px; accent-color: #22c55e; cursor: pointer; flex-shrink: 0;
-    }
-    .action-item.is-done {
-      opacity: 0.68;
-      border-left-color: #22c55e !important;
-      background: rgba(22, 163, 74, 0.06);
-    }
-    .action-item.is-done .action-title {
-      text-decoration: line-through;
-      color: var(--text-muted);
-    }
-    .badge-status-Hotovo { background: rgba(34, 197, 94, 0.18); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.45); }
-    .badge-status-Rozpracováno { background: rgba(59, 130, 246, 0.18); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.45); }
-    .badge-status-Okno { background: rgba(249, 115, 22, 0.18); color: #fdba74; border: 1px solid rgba(249, 115, 22, 0.45); }
-    .badge-status-Výjimka { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; border: 1px solid var(--border); }
-  </style>
+  <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
   <header>
     <div class="brand">
-      <div class="brand-icon" id="brandLogo" style="cursor:pointer; user-select:none;" title="Mitigace Vulnerabilit">MV</div>
+      <div class="brand-icon" id="brandLogo" title="Mitigace Vulnerabilit">
+        <svg class="icon icon-lg" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+      </div>
       <div>
-        <h1 id="appTitle" data-i18n="appTitle">Mitigace Vulnerabilit</h1>
+        <div class="brand-title-row">
+          <h1 id="appTitle" data-i18n="appTitle">Mitigace Vulnerabilit</h1>
+          <span class="version-tag">v2.0</span>
+        </div>
         <div class="brand-sub" data-i18n="appSubtitle">Windows Server • Excel → jasný postup, restarty a PowerShell skripty</div>
       </div>
     </div>
     <div class="nav-right">
       <button class="nav-btn hidden" id="exitMatrixBtn" onclick="toggleMatrixMode()" style="border-color:#22c55e; color:#4ade80;">Exit Matrix</button>
-      <span class="pill-offline" id="offlinePill" style="cursor:pointer; user-select:none;" data-i18n="localPill">100 % lokální</span>
+      <span class="pill-offline" id="offlinePill"><span class="pill-dot"></span><span data-i18n="localPill">100 % lokální</span></span>
+      <div class="nav-divider"></div>
       <div class="lang-switch" role="group" aria-label="Language">
         <button class="lang-btn active" id="langBtnCs" onclick="setLang('cs')">CZ</button>
         <button class="lang-btn" id="langBtnEn" onclick="setLang('en')">EN</button>
       </div>
-      <button class="nav-btn active" id="tabAnalyzeBtn" onclick="switchTab('analyze')" data-i18n="navAnalyze">Analýza</button>
-      <button class="nav-btn" id="tabRulesBtn" onclick="switchTab('rules')" data-i18n="navRules">Pravidla</button>
+      <button type="button" class="icon-btn" id="themeToggleBtn" onclick="toggleTheme()" title="Přepnout světlý / tmavý režim">
+        <svg class="icon" id="themeIconSun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        <svg class="icon hidden" id="themeIconMoon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
+      <div class="nav-divider"></div>
+      <div class="segmented">
+        <button class="seg-btn active" id="tabAnalyzeBtn" onclick="switchTab('analyze')">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+          <span data-i18n="navAnalyze">Analýza</span>
+        </button>
+        <button class="seg-btn" id="tabRulesBtn" onclick="switchTab('rules')">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          <span data-i18n="navRules">Pravidla</span>
+        </button>
+      </div>
     </div>
   </header>
 
@@ -734,26 +53,44 @@
     <section id="sectionAnalyze">
       <div class="stepper">
         <div class="step-item active" id="pillStep1"><span class="step-num">1</span> <span data-i18n="step1">Nahrát Excel</span></div>
-        <span class="step-sep">→</span>
+        <span class="step-line"></span>
         <div class="step-item" id="pillStep2"><span class="step-num">2</span> <span data-i18n="step2">Kontrola sloupců</span></div>
-        <span class="step-sep">→</span>
+        <span class="step-line"></span>
         <div class="step-item" id="pillStep3"><span class="step-num">3</span> <span data-i18n="step3">Řešení a export</span></div>
       </div>
 
       <!-- STEP 1: Upload -->
-      <div class="card" id="stepUpload">
+      <div class="card upload-hero" id="stepUpload">
         <h2 data-i18n="uploadTitle">Nahraj Excel report ze skeneru</h2>
         <p class="muted" data-i18n="uploadSub">Podporováno <code>.xlsx</code>, <code>.xlsm</code> a <code>.csv</code>. Vše se zpracovává jen u tebe v počítači.</p>
 
         <div class="dropzone" id="dropzone">
+          <div class="dropzone-icon">
+            <svg class="icon icon-xl" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          </div>
           <div class="dropzone-title" data-i18n="dropTitle">Přetáhni sem Excel soubor nebo klikni pro výběr</div>
           <div class="muted" data-i18n="dropSub">Hostname, problém a cesta k souboru se rozpoznají automaticky</div>
           <input type="file" id="fileInput" accept=".xlsx,.xlsm,.csv" class="hidden" />
         </div>
 
-        <div class="btn-row" style="margin-top: 16px;">
-          <button class="btn btn-secondary" onclick="loadSampleDirectly()" data-i18n="trySampleBtn">Vyzkoušet rovnou na vzorovém Excelu</button>
-          <a href="/api/sample" class="btn btn-ghost" data-i18n="downloadSampleBtn">Stáhnout vzorový .xlsx</a>
+        <div class="btn-row" style="margin-top: 18px;">
+          <button class="btn btn-primary" onclick="loadSampleDirectly()">
+            <svg class="icon" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            <span data-i18n="trySampleBtn">Vyzkoušet rovnou na vzorovém Excelu</span>
+          </button>
+          <a href="/api/sample" class="btn btn-ghost">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span data-i18n="downloadSampleBtn">Stáhnout vzorový .xlsx</span>
+          </a>
+        </div>
+
+        <div class="feature-strip">
+          <span class="feature-pill">100 % Offline</span>
+          <span class="feature-pill">Windows Server Only Filter</span>
+          <span class="feature-pill">Remediation Waves</span>
+          <span class="feature-pill">EN Customer Report (.xlsx)</span>
+          <span class="feature-pill">PowerShell (.ps1) &amp; One-liners</span>
+          <span class="feature-pill">Offline / DMZ Mode</span>
         </div>
       </div>
 
@@ -818,21 +155,37 @@
 
       <!-- STEP 3: Results -->
       <div class="hidden" id="stepResults">
-        <div class="toolbar">
-          <div>
-            <h2 style="margin:0; font-size:20px;" data-i18n="planTitle">Plán mitigací</h2>
-            <div class="muted" id="resultSubtitle"></div>
+        <div class="plan-header">
+          <div class="plan-header-top">
+            <div>
+              <h2 style="margin:0; font-size:20px; letter-spacing:-0.02em;" data-i18n="planTitle">Plán mitigací</h2>
+              <div class="muted" id="resultSubtitle"></div>
+            </div>
+            <div class="btn-row">
+              <a id="downloadCustomerBtn" class="btn btn-success" href="#" title="3 sheets: Report, Remediation Summary, Product Breakdown (EN)">
+                <svg class="icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                <span data-i18n="btnCustomerExcel">Výstup pro zákazníka (EN .xlsx)</span>
+              </a>
+              <a id="downloadExcelBtn" class="btn btn-secondary" href="#" title="Server Overview, Detailed Mitigations, Statistics">
+                <svg class="icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span data-i18n="btnInternalExcel">Interní Excel (.xlsx)</span>
+              </a>
+              <a id="downloadZipBtn" class="btn btn-primary" href="#">
+                <svg class="icon" viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                <span data-i18n="btnDownloadZip">Stáhnout skripty (.zip)</span>
+              </a>
+              <button class="btn btn-ghost" onclick="resetWorkflow()" data-i18n="btnNewFile">Nový soubor</button>
+            </div>
           </div>
-          <div class="btn-row">
-            <a id="downloadCustomerBtn" class="btn btn-success" href="#" title="3 sheets: Report, Remediation Summary, Product Breakdown (EN)" data-i18n="btnCustomerExcel">Výstup pro zákazníka (EN .xlsx)</a>
-            <a id="downloadExcelBtn" class="btn btn-ghost" href="#" title="Server Overview, Detailed Mitigations, Statistics" data-i18n="btnInternalExcel">Interní Excel (.xlsx)</a>
-            <a id="downloadZipBtn" class="btn btn-primary" href="#" data-i18n="btnDownloadZip">Stáhnout skripty (.zip)</a>
-            <button class="btn btn-ghost" onclick="resetWorkflow()" data-i18n="btnNewFile">Nový soubor</button>
+          <div class="plan-progress-wrap">
+            <span class="progress-label" id="overallProgressLabel">0 / 0</span>
+            <div class="progress-track"><div class="progress-fill" id="overallProgressFill" style="width: 0%;"></div></div>
+            <span class="muted" id="overallProgressPct" style="font-size:12px; font-weight:700;">0 %</span>
           </div>
         </div>
 
-        <div id="cleanupBar" class="egg-banner hidden" style="margin-bottom:14px;"></div>
-        <div id="learnedBar" class="egg-banner hidden" style="margin-bottom:14px; border-color: rgba(56, 189, 248, 0.45); background: rgba(56, 189, 248, 0.1); color: #e0f2fe;"></div>
+        <div id="cleanupBar" class="egg-banner hidden"></div>
+        <div id="learnedBar" class="egg-banner hidden" style="border-color: rgba(56, 189, 248, 0.4); background: rgba(56, 189, 248, 0.09);"></div>
 
         <!-- Offline / DMZ mode bar -->
         <div id="offlinePanel" class="offline-panel">
@@ -846,7 +199,7 @@
               <button class="btn btn-primary btn-sm hidden" id="applyOfflineBtn" onclick="runAnalysis(true)" data-i18n="btnRegenScripts">Přegenerovat skripty</button>
             </div>
             <div id="offlineDownloadWrap" class="hidden">
-              <a id="downloadPackagesBtn" class="btn btn-secondary btn-sm" href="#" style="border-color: rgba(245, 158, 11, 0.5); color: #fde68a;" data-i18n="btnDownloadPkgs">Stáhnout 00_download_packages.ps1</a>
+              <a id="downloadPackagesBtn" class="btn btn-secondary btn-sm" href="#" style="border-color: rgba(245, 158, 11, 0.5);" data-i18n="btnDownloadPkgs">Stáhnout 00_download_packages.ps1</a>
             </div>
           </div>
           <div id="offlinePackagesInfo" class="hidden" style="margin-top:8px;">
@@ -859,7 +212,7 @@
 
         <!-- Remediation Waves selector -->
         <div class="waves-section" id="wavesSection">
-          <div class="waves-title" data-i18n="wavesTitle">Rozložení na vlny mitigací</div>
+          <div class="section-kicker" data-i18n="wavesTitle">Rozložení na vlny mitigací</div>
           <div class="waves-grid" id="wavesGrid"></div>
         </div>
 
@@ -882,11 +235,18 @@
 
         <div class="toolbar">
           <div class="btn-row">
-            <button class="nav-btn active" id="viewServersBtn" onclick="switchResultView('servers')" data-i18n="viewByServers">Podle serverů</button>
-            <button class="nav-btn" id="viewTableBtn" onclick="switchResultView('table')" data-i18n="viewAllRows">Všechny řádky</button>
+            <div class="segmented">
+              <button class="seg-btn active" id="viewServersBtn" onclick="switchResultView('servers')" data-i18n="viewByServers">Podle serverů</button>
+              <button class="seg-btn" id="viewTableBtn" onclick="switchResultView('table')" data-i18n="viewAllRows">Všechny řádky</button>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" id="expandAllBtn" onclick="expandAllServers()" data-i18n="btnExpandAll">Rozbalit vše</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="collapseAllBtn" onclick="collapseAllServers()" data-i18n="btnCollapseAll">Sbalit vše</button>
           </div>
           <div class="btn-row">
-            <input type="text" id="searchInput" placeholder="Hledat server, aplikaci, CVE..." style="width: 240px;" oninput="renderResults()" />
+            <div class="search-wrap">
+              <svg class="icon search-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input type="text" id="searchInput" placeholder="Hledat server, aplikaci, CVE..." style="width: 250px;" oninput="renderResults()" />
+            </div>
             <select id="restartFilter" style="width: 205px;" onchange="onRestartFilterChange()">
               <option value="ALL" data-i18n="optAllRestarts">Všechny typy restartu</option>
               <option value="OS_REBOOT" data-i18n="optOsReboot">Restart OS nutný</option>
@@ -959,7 +319,10 @@
           <label for="ruleScript" data-i18n="lblRuleScript">PowerShell skript</label>
           <textarea id="ruleScript" rows="4" placeholder="# PowerShell příkazy..."></textarea>
         </div>
-        <button class="btn btn-primary" onclick="saveCustomRule()" data-i18n="btnSaveRule">Uložit pravidlo</button>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="saveCustomRule()" data-i18n="btnSaveRule">Uložit pravidlo</button>
+          <button type="button" class="btn btn-ai" onclick="openAiModal(document.getElementById('ruleName').value || document.getElementById('ruleKeywords').value, '', [], '')">✨ Zeptat se lokální AI (Ollama)</button>
+        </div>
       </div>
 
       <div class="card">
@@ -970,6 +333,82 @@
   </main>
 
   <div id="toast" class="toast hidden"></div>
+
+  <!-- Local AI (Ollama) Modal -->
+  <div id="aiModal" class="modal-backdrop hidden" onclick="if(event.target===this) closeAiModal()">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>
+          <svg class="icon" viewBox="0 0 24 24" style="color:#a78bfa;"><path d="M12 2 14.9 8.6 22 9.3 16.5 14 18.2 21 12 17.3 5.8 21 7.5 14 2 9.3 9.1 8.6 12 2z"/></svg>
+          <span id="aiModalTitle">Lokální AI asistent (Ollama – 100 % offline)</span>
+        </h3>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="closeAiModal()">✕</button>
+      </div>
+
+      <div class="ai-status-bar">
+        <div id="aiStatusText"><span class="ai-dot err"></span>Ověřuji lokální Ollamu...</div>
+        <div class="btn-row">
+          <input type="text" id="ollamaUrlInput" value="http://127.0.0.1:11434" style="width:195px; padding:5px 8px; font-size:12px;" />
+          <select id="ollamaModelSelect" style="width:195px; padding:5px 8px; font-size:12px;"></select>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="checkOllamaUi()">Obnovit</button>
+        </div>
+      </div>
+
+      <div id="aiErrorBox" class="alert-error hidden"></div>
+
+      <div class="field" style="margin-bottom:12px;">
+        <label id="aiProblemLbl">Dotazovaná vulnerabilita (hostname a zákazník se nikdy neposílají)</label>
+        <input type="text" id="aiProblemInput" placeholder="např. JetBrains Rider < 2025.1" />
+      </div>
+
+      <div class="btn-row" style="margin-bottom:14px;">
+        <button type="button" class="btn btn-ai" id="aiGenerateBtn" onclick="runOllamaGenerate()">Vygenerovat návrh skriptu přes Ollamu</button>
+        <span class="muted" id="aiGenHint" style="font-size:12px;">Doporučený lokální model: <code>qwen2.5-coder:7b</code> nebo <code>llama3.1</code></span>
+      </div>
+
+      <div id="aiProposalWrap" class="hidden">
+        <div class="grid-3" style="margin-top:8px;">
+          <div class="field">
+            <label>ID pravidla</label>
+            <input type="text" id="aiPropId" />
+          </div>
+          <div class="field">
+            <label>Název pravidla</label>
+            <input type="text" id="aiPropName" />
+          </div>
+          <div class="field">
+            <label>Typ restartu</label>
+            <select id="aiPropRestart">
+              <option value="APP_RESTART">APP_RESTART</option>
+              <option value="OS_REBOOT">OS_REBOOT</option>
+              <option value="OS_REBOOT_POSSIBLE">OS_REBOOT_POSSIBLE</option>
+              <option value="NONE">NONE</option>
+            </select>
+          </div>
+        </div>
+        <div class="field" style="margin-bottom:10px;">
+          <label>Klíčová slova (oddělená čárkou)</label>
+          <input type="text" id="aiPropKeywords" />
+        </div>
+        <div class="field" style="margin-bottom:10px;">
+          <label>Postup (1 krok na řádek)</label>
+          <textarea id="aiPropSteps" rows="3"></textarea>
+        </div>
+        <div class="field" style="margin-bottom:10px;">
+          <label>One-liner (volitelné)</label>
+          <input type="text" id="aiPropOneliner" style="font-family:monospace; font-size:12px;" />
+        </div>
+        <div class="field" style="margin-bottom:14px;">
+          <label>PowerShell skript (zkontroluj před uložením)</label>
+          <textarea id="aiPropScript" rows="7"></textarea>
+        </div>
+        <div class="btn-row" style="justify-content:flex-end;">
+          <button type="button" class="btn btn-ghost" onclick="closeAiModal()">Zavřít</button>
+          <button type="button" class="btn btn-success" onclick="saveAiProposalToRules()">Uložit do lokálních pravidel</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <div id="bsodOverlay" class="bsod-overlay hidden" onclick="closeBsod()">
     <div class="bsod-face">:(</div>
@@ -1054,6 +493,9 @@
         findingsWord: 'nálezů',
         viewByServers: 'Podle serverů',
         viewAllRows: 'Všechny řádky',
+        btnExpandAll: 'Rozbalit vše',
+        btnCollapseAll: 'Sbalit vše',
+        progressDoneLabel: 'Celkový postup:',
         searchPlaceholder: 'Hledat server, aplikaci, CVE...',
         optAllRestarts: 'Všechny typy restartu',
         optOsReboot: 'Restart OS nutný',
@@ -1173,6 +615,9 @@
         findingsWord: 'findings',
         viewByServers: 'By Server',
         viewAllRows: 'All Findings',
+        btnExpandAll: 'Expand All',
+        btnCollapseAll: 'Collapse All',
+        progressDoneLabel: 'Overall Progress:',
         searchPlaceholder: 'Search server, app, CVE...',
         optAllRestarts: 'All restart types',
         optOsReboot: 'OS Reboot Required',
@@ -1270,6 +715,60 @@
       currentLang = lang === 'en' ? 'en' : 'cs';
       try { localStorage.setItem('mitigace_lang', currentLang); } catch (_) {}
       applyLanguage();
+    }
+
+    let currentTheme = localStorage.getItem('mitigace_theme') || 'dark';
+
+    function applyTheme() {
+      document.documentElement.setAttribute('data-theme', currentTheme);
+      const sun = document.getElementById('themeIconSun');
+      const moon = document.getElementById('themeIconMoon');
+      if (sun && moon) {
+        sun.classList.toggle('hidden', currentTheme === 'light');
+        moon.classList.toggle('hidden', currentTheme !== 'light');
+      }
+    }
+
+    function toggleTheme() {
+      currentTheme = currentTheme === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem('mitigace_theme', currentTheme); } catch (_) {}
+      applyTheme();
+    }
+
+    function expandAllServers() {
+      if (!analysisData) return;
+      for (const s of analysisData.servers) openServers.add(s.hostname);
+      renderResults();
+    }
+
+    function collapseAllServers() {
+      openServers.clear();
+      renderResults();
+    }
+
+    function updateOverallProgress() {
+      if (!analysisData) return;
+      const servers = analysisData.servers || [];
+      let totalActions = 0;
+      let doneActions = 0;
+      let doneServers = 0;
+      for (const s of servers) {
+        const prog = getServerProgress(s.hostname);
+        const visible = s.actions.filter(a => !excludedRules.has(a.rule_id));
+        totalActions += visible.length;
+        const srvDone = s.actions.filter((a, idx) => !excludedRules.has(a.rule_id) && prog.doneActions[String(idx)]).length;
+        doneActions += srvDone;
+        if (prog.status === 'Hotovo' || (visible.length > 0 && srvDone === visible.length)) {
+          doneServers += 1;
+        }
+      }
+      const pct = totalActions > 0 ? Math.round((doneActions / totalActions) * 100) : 0;
+      const lbl = document.getElementById('overallProgressLabel');
+      const fill = document.getElementById('overallProgressFill');
+      const pctEl = document.getElementById('overallProgressPct');
+      if (lbl) lbl.textContent = `${t('progressDoneLabel')} ${doneServers}/${servers.length} ${t('serversWord')} (${doneActions}/${totalActions})`;
+      if (fill) fill.style.width = `${pct}%`;
+      if (pctEl) pctEl.textContent = `${pct} %`;
     }
 
     function applyLanguage() {
@@ -2012,6 +1511,10 @@
       document.getElementById('viewTableBtn').classList.toggle('active', view === 'table');
       document.getElementById('serversView').classList.toggle('hidden', view !== 'servers');
       document.getElementById('tableView').classList.toggle('hidden', view !== 'table');
+      const expBtn = document.getElementById('expandAllBtn');
+      const colBtn = document.getElementById('collapseAllBtn');
+      if (expBtn) expBtn.classList.toggle('hidden', view !== 'servers');
+      if (colBtn) colBtn.classList.toggle('hidden', view !== 'servers');
       renderResults();
     }
 
@@ -2067,6 +1570,7 @@
 
     function renderResults() {
       if (!analysisData) return;
+      updateOverallProgress();
       const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
       const rf = document.getElementById('restartFilter').value;
 
@@ -2122,6 +1626,7 @@
                       ${a.affected_count > 1 ? `<span class="badge badge-neutral">${esc(t('fixesFindings'))} ${a.affected_count} ${esc(t('findingsWord'))}</span>` : ''}
                     </div>
                     <div class="btn-row">
+                      ${(!a.matched || (a.rule_id && a.rule_id.startsWith('auto_'))) ? `<button class="btn btn-ai btn-sm" onclick="openAiModalForAction('${hostAttr}', ${origIdx})">${currentLang === 'en' ? 'Ask Local AI' : 'Zeptat se AI'}</button>` : ''}
                       ${a.oneliner ? `<button class="btn btn-primary btn-sm" onclick="copyActionOneliner('${hostAttr}', ${origIdx})">${esc(t('copyOneliner'))}</button>` : ''}
                       <button class="btn btn-ghost btn-sm" onclick="toggleActionScript('${esc(scriptKey).replace(/'/g, "\\'")}')">${showInlineScript ? esc(t('hideFullScript')) : esc(t('showFullScript'))}</button>
                       <button class="btn btn-secondary btn-sm" onclick="copyActionScript('${hostAttr}', ${origIdx})">${esc(t('copyPs1'))}</button>
@@ -2237,6 +1742,7 @@
                     <span class="badge badge-${esc(effRestart.type)}">${esc(restartLabelLoc(effRestart.type, effRestart.label))}</span>
                     ${srvProg.status !== 'Čeká' ? `<span class="badge ${statusBadgeClass(srvProg.status)}">${esc(statusLabelLoc(srvProg.status))}</span>` : ''}
                     <span class="badge badge-neutral">${doneActionsCount}/${visibleActions.length} ${esc(t('doneSuffix'))}</span>
+                    <span class="mini-progress" title="${doneActionsCount}/${visibleActions.length}"><span class="mini-progress-fill" style="width:${visibleActions.length ? Math.round((doneActionsCount / visibleActions.length) * 100) : 0}%;"></span></span>
                   </div>
                   <div class="server-summary-line">${esc(shortTopics)}${srvProg.note ? ` • 📝 ${esc(srvProg.note)}` : ''}</div>
                 </div>
@@ -2481,7 +1987,148 @@
       }
     }
 
-    // Apply persisted CZ/EN language on startup
+    // =========================================================================
+    // Local AI (Ollama) integration — 100% offline
+    // =========================================================================
+    let aiContext = { file_path: '', cves: [], solution: '' };
+
+    function openAiModal(problem, filePath, cves, solution) {
+      aiContext = { file_path: filePath || '', cves: cves || [], solution: solution || '' };
+      document.getElementById('aiProblemInput').value = problem || '';
+      document.getElementById('aiErrorBox').classList.add('hidden');
+      document.getElementById('aiProposalWrap').classList.add('hidden');
+      const savedUrl = localStorage.getItem('mitigace_ollama_url');
+      if (savedUrl) document.getElementById('ollamaUrlInput').value = savedUrl;
+      document.getElementById('aiModal').classList.remove('hidden');
+      checkOllamaUi();
+    }
+
+    function openAiModalForAction(hostname, origIdx) {
+      if (!analysisData) return;
+      const srv = analysisData.servers.find(s => s.hostname === hostname);
+      if (!srv || !srv.actions[origIdx]) return;
+      const a = srv.actions[origIdx];
+      const cleanTitle = a.title.replace(/^Manuální kontrola\s*[–-]\s*/i, '').replace(/\s*[–-]\s*automaticky uložené pravidlo$/i, '').trim();
+      openAiModal(cleanTitle, (a.file_paths && a.file_paths[0]) || '', a.cves || [], a.description || '');
+    }
+
+    function closeAiModal() {
+      document.getElementById('aiModal').classList.add('hidden');
+    }
+
+    async function checkOllamaUi() {
+      const url = (document.getElementById('ollamaUrlInput').value || 'http://127.0.0.1:11434').trim();
+      try { localStorage.setItem('mitigace_ollama_url', url); } catch (_) {}
+      const statusEl = document.getElementById('aiStatusText');
+      const sel = document.getElementById('ollamaModelSelect');
+      statusEl.innerHTML = `<span class="ai-dot"></span>${currentLang === 'en' ? 'Checking local Ollama...' : 'Ověřuji lokální Ollamu...'}`;
+      try {
+        const res = await fetch(`/api/ai/status?url=${encodeURIComponent(url)}`);
+        const data = await res.json();
+        if (data.available && data.models && data.models.length) {
+          statusEl.innerHTML = `<span class="ai-dot ok"></span>${currentLang === 'en' ? 'Ollama connected (100% local)' : 'Ollama připojena (100 % lokální)'} • ${data.models.length} model(s)`;
+          const savedModel = localStorage.getItem('mitigace_ollama_model') || '';
+          sel.innerHTML = data.models.map(m => `<option value="${esc(m)}" ${m === savedModel ? 'selected' : ''}>${esc(m)}</option>`).join('');
+          document.getElementById('aiGenerateBtn').disabled = false;
+        } else if (data.available) {
+          statusEl.innerHTML = `<span class="ai-dot err"></span>${currentLang === 'en' ? 'Ollama running, no models installed (run: ollama pull qwen2.5-coder:7b)' : 'Ollama běží, ale nemá modely (spusť: ollama pull qwen2.5-coder:7b)'}`;
+          sel.innerHTML = '<option value="">—</option>';
+          document.getElementById('aiGenerateBtn').disabled = true;
+        } else {
+          statusEl.innerHTML = `<span class="ai-dot err"></span>${currentLang === 'en' ? 'Ollama not reachable — install from ollama.com & run ollama serve' : 'Ollama neběží — nainstaluj z ollama.com a spusť ollama serve'}`;
+          sel.innerHTML = '<option value="">—</option>';
+          document.getElementById('aiGenerateBtn').disabled = true;
+        }
+      } catch (_) {
+        statusEl.innerHTML = `<span class="ai-dot err"></span>Ollama offline`;
+        document.getElementById('aiGenerateBtn').disabled = true;
+      }
+    }
+
+    async function runOllamaGenerate() {
+      const problem = document.getElementById('aiProblemInput').value.trim();
+      const model = document.getElementById('ollamaModelSelect').value;
+      const url = document.getElementById('ollamaUrlInput').value.trim();
+      const errEl = document.getElementById('aiErrorBox');
+      const btn = document.getElementById('aiGenerateBtn');
+      errEl.classList.add('hidden');
+      if (!problem || !model) return;
+      try { localStorage.setItem('mitigace_ollama_model', model); } catch (_) {}
+
+      btn.disabled = true;
+      const origTxt = btn.textContent;
+      btn.textContent = currentLang === 'en' ? 'Generating with local model...' : 'Lokální model generuje skript...';
+      try {
+        const res = await fetch('/api/ai/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            problem,
+            file_path: aiContext.file_path,
+            cves: aiContext.cves,
+            solution: aiContext.solution,
+            model,
+            ollama_url: url,
+            lang: currentLang,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'AI generation failed');
+        const p = data.proposal;
+        document.getElementById('aiPropId').value = p.id || '';
+        document.getElementById('aiPropName').value = p.name || '';
+        document.getElementById('aiPropRestart').value = p.restart_type || 'OS_REBOOT_POSSIBLE';
+        document.getElementById('aiPropKeywords').value = (p.match_keywords || []).join(', ');
+        document.getElementById('aiPropSteps').value = (p.steps || []).join('\n');
+        document.getElementById('aiPropOneliner').value = p.oneliner || '';
+        document.getElementById('aiPropScript').value = p.script_template || '';
+        document.getElementById('aiProposalWrap').classList.remove('hidden');
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = origTxt;
+      }
+    }
+
+    async function saveAiProposalToRules() {
+      const steps = document.getElementById('aiPropSteps').value.split('\n').map(s => s.trim()).filter(Boolean);
+      const payload = {
+        id: document.getElementById('aiPropId').value.trim(),
+        name: document.getElementById('aiPropName').value.trim(),
+        category: 'AI-Assisted',
+        priority: 80,
+        restart_type: document.getElementById('aiPropRestart').value,
+        restart_detail: steps[0] || '',
+        description: steps[0] || '',
+        steps,
+        match_keywords: document.getElementById('aiPropKeywords').value.split(',').map(s => s.trim()).filter(Boolean),
+        path_keywords: [],
+        script_template: document.getElementById('aiPropScript').value.trim(),
+        oneliner: document.getElementById('aiPropOneliner').value.trim(),
+      };
+      const errEl = document.getElementById('aiErrorBox');
+      errEl.classList.add('hidden');
+      try {
+        const res = await fetch('/api/rules', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Save failed');
+        closeAiModal();
+        showToast(currentLang === 'en' ? `Rule "${payload.name}" saved!` : `Pravidlo "${payload.name}" uloženo!`);
+        if (currentJobId) runAnalysis(true);
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.classList.remove('hidden');
+      }
+    }
+
+    // Apply persisted Dark/Light theme and CZ/EN language on startup
+    applyTheme();
     applyLanguage();
   </script>
 </body>

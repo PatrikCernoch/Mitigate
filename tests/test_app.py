@@ -492,5 +492,76 @@ def test_windows_servers_only_filter():
     assert stats["skipped_non_windows_server"] == 4
 
 
+def test_local_ollama_ai_sanitization_and_endpoints(monkeypatch):
+    import json
+    from app import ollama_ai
+
+    # 1. Verify PII/path sanitization
+    safe = ollama_ai.sanitize_for_ai(
+        problem="JetBrains Rider < 2025.1 on 10.20.30.40",
+        file_path=r"C:\Users\patrik.cernoch\AppData\Local\Programs\Rider\bin\rider64.exe",
+        cves=["cve-2025-1234"],
+        solution="Upgrade Rider from 192.168.1.5",
+    )
+    assert "<USER>" in safe["file_path"]
+    assert "patrik.cernoch" not in safe["file_path"]
+    assert "10.20.30.40" not in safe["problem"]
+    assert "192.168.1.5" not in safe["solution"]
+    assert safe["cves"] == ["CVE-2025-1234"]
+
+    # 2. Mock local Ollama HTTP responses
+    class _FakeResp:
+        def __init__(self, payload):
+            self._bytes = json.dumps(payload).encode("utf-8")
+        def read(self):
+            return self._bytes
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+
+    def _fake_urlopen(req, timeout=10):
+        if req.full_url.endswith("/api/tags"):
+            return _FakeResp({"models": [{"name": "qwen2.5-coder:7b"}]})
+        return _FakeResp({
+            "response": json.dumps({
+                "id": "jetbrains_rider",
+                "name": "JetBrains Rider – aktualizace",
+                "category": "Tool",
+                "restart_type": "APP_RESTART",
+                "restart_detail": "Stačí zavřít JetBrains Rider.",
+                "description": "Aktualizuj JetBrains Rider na nejnovější verzi.",
+                "steps": ["Zavři JetBrains Rider.", "Spusť tichý instalátor /S."],
+                "script_template": "Write-Host 'Updating Rider'",
+                "oneliner": "winget upgrade JetBrains.Rider --silent",
+                "match_keywords": ["jetbrains\\s*rider"],
+            })
+        })
+
+    monkeypatch.setattr(ollama_ai.urllib.request, "urlopen", _fake_urlopen)
+
+    client = TestClient(app)
+    st = client.get("/api/ai/status")
+    assert st.status_code == 200
+    assert st.json()["available"] is True
+    assert "qwen2.5-coder:7b" in st.json()["models"]
+
+    gen = client.post(
+        "/api/ai/generate",
+        json={
+            "problem": "JetBrains Rider < 2025.1",
+            "model": "qwen2.5-coder:7b",
+            "lang": "cs",
+        },
+    )
+    assert gen.status_code == 200
+    prop = gen.json()["proposal"]
+    assert prop["id"] == "jetbrains_rider"
+    assert prop["restart_type"] == "APP_RESTART"
+    assert "Updating Rider" in prop["script_template"]
+    assert prop["oneliner"].startswith("winget")
+
+
+
 
 

@@ -24,6 +24,12 @@ from app.excel_io import (
 )
 from app.models import ColumnMapping, RestartType
 from app.offline_mode import build_downloader_script
+from app.ollama_ai import (
+    build_report_context_for_agent,
+    chat_with_ollama_agent,
+    check_ollama_status,
+    generate_remediation_with_ollama,
+)
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
@@ -70,7 +76,28 @@ class CustomRuleRequest(BaseModel):
     restart_type: str = "APP_RESTART"
     restart_detail: str = ""
     description: str = ""
+    steps: List[str] = Field(default_factory=list)
     script_template: str = ""
+    oneliner: str = ""
+
+
+class AiGenerateRequest(BaseModel):
+    problem: str = Field(..., min_length=2)
+    file_path: str = ""
+    cves: List[str] = Field(default_factory=list)
+    solution: str = ""
+    model: str = Field(..., min_length=1)
+    ollama_url: Optional[str] = None
+    lang: str = "cs"
+
+
+class AiChatRequest(BaseModel):
+    job_id: Optional[str] = None
+    exclude: Optional[str] = None
+    messages: List[Dict[str, str]] = Field(default_factory=list)
+    model: str = Field(..., min_length=1)
+    ollama_url: Optional[str] = None
+    lang: str = "cs"
 
 
 def _safe_filename_stem(filename: str) -> str:
@@ -451,6 +478,50 @@ async def api_delete_rule(rule_id: str) -> Dict[str, Any]:
             detail="Vlastní pravidlo nenalezeno (vestavěná pravidla nelze smazat).",
         )
     return {"status": "ok", "deleted_id": rule_id, "total_rules": len(engine.rules)}
+
+
+@app.get("/api/ai/status")
+async def api_ai_status(url: Optional[str] = None) -> Dict[str, Any]:
+    return check_ollama_status(base_url=url)
+
+
+@app.post("/api/ai/generate")
+async def api_ai_generate(payload: AiGenerateRequest) -> Dict[str, Any]:
+    try:
+        proposal = generate_remediation_with_ollama(
+            problem=payload.problem,
+            model=payload.model,
+            file_path=payload.file_path,
+            cves=payload.cves,
+            solution=payload.solution,
+            base_url=payload.ollama_url,
+            lang=payload.lang,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return {"status": "ok", "proposal": proposal}
+
+
+@app.post("/api/ai/chat")
+async def api_ai_chat(payload: AiChatRequest) -> Dict[str, Any]:
+    report_context = ""
+    if payload.job_id and payload.job_id in JOBS and JOBS[payload.job_id].get("results"):
+        results, summaries = _filter_job_data(JOBS[payload.job_id], payload.exclude)
+        report_context = build_report_context_for_agent(results, summaries)
+    else:
+        report_context = build_report_context_for_agent([], [])
+
+    try:
+        reply = chat_with_ollama_agent(
+            messages=payload.messages,
+            model=payload.model,
+            report_context=report_context,
+            base_url=payload.ollama_url,
+            lang=payload.lang,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return {"status": "ok", "reply": reply}
 
 
 @app.get("/api/sample")

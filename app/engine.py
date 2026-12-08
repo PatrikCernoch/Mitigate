@@ -115,7 +115,9 @@ class RemediationEngine:
             "restart_type": rule.get("restart_type", "APP_RESTART"),
             "restart_detail": rule.get("restart_detail", "").strip(),
             "description": rule.get("description", "").strip(),
+            "steps": [s.strip() for s in rule.get("steps", []) if isinstance(s, str) and s.strip()],
             "script_template": rule.get("script_template", "").strip(),
+            "oneliner": rule.get("oneliner", "").strip(),
         }
         custom_rules = [r for r in custom_rules if r.get("id") != clean_rule["id"]]
         custom_rules.append(clean_rule)

@@ -37,7 +37,7 @@ Lokální (**100 % offline**) webová aplikace pro rychlé zpracování Excel/CS
 1. **Python 3.9+** – [python.org/downloads](https://www.python.org/downloads/) (zaškrtni **„Add python.exe to PATH“**).
 2. **Git for Windows** – [git-scm.com](https://git-scm.com/download/win).
 3. **Visual Studio Code** – [code.visualstudio.com](https://code.visualstudio.com/).
-4. *(Volitelné pro lokální AI)* **Ollama** – [ollama.com/download](https://ollama.com/download) + v terminálu `ollama pull qwen2.5-coder:7b`.
+4. *(Volitelné pro lokální AI)* **Ollama** – [ollama.com/download](https://ollama.com/download) + v terminálu `ollama pull qwen2.5-coder:7b` *(na slabší notebook s 8 GB RAM `qwen2.5-coder:3b` nebo `1.5b`; kompletní srovnání modelů viz [MANUAL.md](MANUAL.md#5-lokální-ai-agent--generování-skriptů-ollama--100--offline))*.
 
 ### 1. Stažení projektu do VS Code
 ```powershell

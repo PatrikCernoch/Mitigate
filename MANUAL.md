@@ -65,11 +65,29 @@ Po rozkliknutí serveru můžeš nastavovat **Stav** (`Čeká`, `Rozpracováno`,
 
 ### Nastavení Ollamy (stačí jednou)
 1. Nainstaluj **Ollama** z [ollama.com/download](https://ollama.com/download).
-2. V terminálu stáhni lokální model (doporučeno pro PowerShell a IT plánování):
-   ```bash
-   ollama pull qwen2.5-coder:7b
-   ```
-   *(Na slabším PC bez GPU můžeš použít menší `qwen2.5-coder:3b`.)*
+2. V terminálu stáhni jeden (nebo více) lokálních modelů podle výkonu tvého počítače. V aplikaci si pak mezi staženými modely můžeš kdykoliv přepínat v roletce.
+
+### Srovnání lokálních modelů (od nejslabších PC po nejvýkonnější)
+
+| Model (příkaz ke stažení) | Velikost / RAM | Rychlost na CPU (bez GPU) | Síla na PowerShell skripty | Plánování & čeština | Pro koho je nejlepší |
+|---|---|---|---|---|---|
+| **`qwen2.5-coder:1.5b`** (`ollama pull qwen2.5-coder:1.5b`) | ~1 GB / stačí **8 GB RAM** | Velmi rychlý | Základní (jednoduché příkazy, nutné vždy zkontrolovat) | Základní (lepší v EN) | Starší firemní notebook bez GPU, jen na rychlé nástřely. |
+| **`qwen2.5-coder:3b`** (`ollama pull qwen2.5-coder:3b`) | ~2 GB / **8–16 GB RAM** | Rychlý | Dobrá (zvládá MSI/EXE silent switche i základní PS) | Slušná (CZ i EN) | **Nejlepší volba pro běžný pracovní notebook bez GPU.** |
+| **`llama3.2:3b`** (`ollama pull llama3.2:3b`) | ~2 GB / **8–16 GB RAM** | Rychlý | Střední (slabší na složitější PowerShell než Qwen Coder) | Dobrá na plánování a shrnutí | Lehký model hlavně do bočního panelu **AI Agent** na plánování vln a checklisty. |
+| **`qwen2.5-coder:7b`** *(doporučeno)* (`ollama pull qwen2.5-coder:7b`) | ~4,7 GB / **16 GB RAM** | Střední na CPU, bleskový na Mac M1–M4 / GPU | **Výborná** (spolehlivý PowerShell, JSON i registr příkazy) | Velmi dobrá (CZ i EN) | **Zlatý střed** – ideální pro MacBook (Apple Silicon) nebo PC s 16 GB RAM. |
+| **`llama3.1:8b`** (`ollama pull llama3.1:8b`) | ~4,9 GB / **16 GB RAM** | Střední na CPU, rychlý na Apple Silicon / GPU | Dobrá | **Výborná** na plánování, komunikaci a shrnutí | Skvělý jako **AI Agent** pro plánování servisních oken a vysvětlování rizik. |
+| **`qwen2.5-coder:14b`** (`ollama pull qwen2.5-coder:14b`) | ~9 GB / **24–32 GB RAM** | Pomalý na CPU, velmi dobrý na 24+ GB Mac / RTX GPU | **Špičková** (komplexní skripty, edge-casy, přesné parametry) | Výborná | Výkonná pracovní stanice / Mac s 24+ GB RAM nebo dedikovanou GPU (12+ GB VRAM). |
+
+### Praktické tipy pro výběr a kombinaci
+- **Máš jen 8 GB RAM / běžný firemní Windows notebook?** Stáhni `qwen2.5-coder:3b` (pro generování skriptů) a případně `llama3.2:3b` (pro chat plánování).
+- **Máš MacBook M1/M2/M3/M4 nebo PC s 16 GB RAM?** Použij **`qwen2.5-coder:7b`** — zvládne skvěle obojí (skripty i plánování v češtině).
+- **Můžeš mít stažených víc modelů najednou** – v aplikaci stačí v roletce přepnout např. na `llama3.1:8b` pro plánování a na `qwen2.5-coder:7b` pro generování PowerShell skriptu.
+- **Jak smazat nepotřebný model a uvolnit místo:**
+  ```bash
+  ollama list                  # zobrazí stažené modely
+  ollama rm qwen2.5-coder:14b  # smaže konkrétní model
+  ```
+- **Pozor u menších modelů (`1.5b` / `3b`):** Vždy si vygenerovaný PowerShell skript před uložením a spuštěním zkontroluj (zejména URL ke stažení a silent parametry). Menší modely umí občas vymyslet neexistující parametr nebo starší odkaz.
 
 ### Jak lokální AI používat v aplikaci
 1. **Boční panel `AI Agent`** (tlačítko v horní liště):

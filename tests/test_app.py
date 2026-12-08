@@ -523,6 +523,13 @@ def test_local_ollama_ai_sanitization_and_endpoints(monkeypatch):
     def _fake_urlopen(req, timeout=10):
         if req.full_url.endswith("/api/tags"):
             return _FakeResp({"models": [{"name": "qwen2.5-coder:7b"}]})
+        if req.full_url.endswith("/api/chat"):
+            return _FakeResp({
+                "message": {
+                    "role": "assistant",
+                    "content": "Vlna 1: začni prohlížeči bez restartu OS. Vlna 2: naplánuj servisní okno pro .NET a KB.",
+                }
+            })
         return _FakeResp({
             "response": json.dumps({
                 "id": "jetbrains_rider",
@@ -560,6 +567,19 @@ def test_local_ollama_ai_sanitization_and_endpoints(monkeypatch):
     assert prop["restart_type"] == "APP_RESTART"
     assert "Updating Rider" in prop["script_template"]
     assert prop["oneliner"].startswith("winget")
+
+    # 3. Verify local AI planning chat agent endpoint
+    chat_res = client.post(
+        "/api/ai/chat",
+        json={
+            "messages": [{"role": "user", "content": "Navrhni plán vln"}],
+            "model": "qwen2.5-coder:7b",
+            "lang": "cs",
+        },
+    )
+    assert chat_res.status_code == 200
+    assert "Vlna 1" in chat_res.json()["reply"]
+    assert "openAgentBtn" in client.get("/").text
 
 
 

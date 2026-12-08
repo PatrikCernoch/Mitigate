@@ -33,6 +33,10 @@
         <svg class="icon hidden" id="themeIconMoon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
       </button>
       <div class="nav-divider"></div>
+      <button type="button" class="btn btn-ai btn-sm" id="openAgentBtn" onclick="openAgentDrawer()" title="Lokální AI Agent pro plánování a mitigace (Ollama)">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M12 2 14.9 8.6 22 9.3 16.5 14 18.2 21 12 17.3 5.8 21 7.5 14 2 9.3 9.1 8.6 12 2z"/></svg>
+        <span data-i18n="navAiAgent">AI Agent</span>
+      </button>
       <div class="segmented">
         <button class="seg-btn active" id="tabAnalyzeBtn" onclick="switchTab('analyze')">
           <svg class="icon" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
@@ -334,6 +338,41 @@
 
   <div id="toast" class="toast hidden"></div>
 
+  <!-- Local AI Planning Agent Drawer -->
+  <div id="agentDrawerBackdrop" class="agent-drawer-backdrop hidden" onclick="if(event.target===this) closeAgentDrawer()">
+    <div class="agent-drawer">
+      <div class="agent-head">
+        <h3>
+          <svg class="icon" viewBox="0 0 24 24" style="color:#a78bfa;"><path d="M12 2 14.9 8.6 22 9.3 16.5 14 18.2 21 12 17.3 5.8 21 7.5 14 2 9.3 9.1 8.6 12 2z"/></svg>
+          <span data-i18n="agentTitle">Lokální AI Agent (Plánování &amp; Mitigace)</span>
+        </h3>
+        <div class="btn-row">
+          <button type="button" class="btn btn-ghost btn-sm" onclick="resetAgentChat()" data-i18n="agentReset">Nový chat</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="closeAgentDrawer()">✕</button>
+        </div>
+      </div>
+
+      <div class="agent-meta">
+        <span id="agentStatusText"><span class="ai-dot err"></span>Ollama...</span>
+        <div class="btn-row">
+          <select id="agentModelSelect" style="width:185px; padding:4px 8px; font-size:11.5px;"></select>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="checkAgentOllama()" style="padding:4px 8px;">↻</button>
+        </div>
+      </div>
+
+      <div class="agent-quick" id="agentQuickBar"></div>
+
+      <div class="agent-messages" id="agentMessages"></div>
+
+      <div class="agent-input-bar">
+        <textarea id="agentInput" rows="1" placeholder="Zeptej se na plán vln, servisní okno, rizika nebo PowerShell..." onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault(); sendAgentMessage();}"></textarea>
+        <button type="button" class="btn btn-ai" id="agentSendBtn" onclick="sendAgentMessage()">
+          <svg class="icon" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Local AI (Ollama) Modal -->
   <div id="aiModal" class="modal-backdrop hidden" onclick="if(event.target===this) closeAiModal()">
     <div class="modal-card">
@@ -445,6 +484,9 @@
         localPill: '100 % lokální',
         navAnalyze: 'Analýza',
         navRules: 'Pravidla',
+        navAiAgent: 'AI Agent',
+        agentTitle: 'Lokální AI Agent (Plánování & Mitigace)',
+        agentReset: 'Nový chat',
         step1: 'Nahrát Excel',
         step2: 'Kontrola sloupců',
         step3: 'Řešení a export',
@@ -567,6 +609,9 @@
         localPill: '100% Local',
         navAnalyze: 'Analysis',
         navRules: 'Rules',
+        navAiAgent: 'AI Agent',
+        agentTitle: 'Local AI Agent (Planning & Mitigations)',
+        agentReset: 'New Chat',
         step1: 'Upload Excel',
         step2: 'Column Mapping',
         step3: 'Plan & Export',
@@ -2124,6 +2169,150 @@
       } catch (err) {
         errEl.textContent = err.message;
         errEl.classList.remove('hidden');
+      }
+    }
+
+    // =========================================================================
+    // Local AI Planning & Mitigation Agent Drawer (Ollama /api/chat)
+    // =========================================================================
+    let agentHistory = [];
+    let agentBusy = false;
+
+    function openAgentDrawer() {
+      document.getElementById('agentDrawerBackdrop').classList.remove('hidden');
+      renderAgentQuickPrompts();
+      if (!agentHistory.length) {
+        const welcome = currentLang === 'en'
+          ? (analysisData
+              ? `Hi! I have the summary of **${analysisData.filename}** (${analysisData.stats.total_servers} servers, ${analysisData.stats.total_findings} findings). Pick a quick action above or ask me how to plan waves, maintenance windows, or PowerShell steps.`
+              : `Hi! I'm your 100% local Windows Server remediation planner (Ollama). Upload an Excel report for tailored wave planning, or ask any patching/PowerShell question right now.`)
+          : (analysisData
+              ? `Ahoj! Mám načtený přehled reportu **${analysisData.filename}** (${analysisData.stats.total_servers} serverů, ${analysisData.stats.total_findings} nálezů). Vyber rychlou akci nahoře nebo se zeptej na plán vln, servisní okno, rizika či PowerShell.`
+              : `Ahoj! Jsem tvůj 100 % lokální AI agent pro plánování a mitigace (Ollama). Nahraj Excel pro plán na míru, nebo se rovnou zeptej na jakýkoliv patch či PowerShell postup.`);
+        agentHistory.push({ role: 'assistant', content: welcome });
+      }
+      renderAgentMessages();
+      checkAgentOllama();
+      setTimeout(() => { const inp = document.getElementById('agentInput'); if (inp) inp.focus(); }, 60);
+    }
+
+    function closeAgentDrawer() {
+      document.getElementById('agentDrawerBackdrop').classList.add('hidden');
+    }
+
+    function resetAgentChat() {
+      agentHistory = [];
+      openAgentDrawer();
+    }
+
+    function renderAgentQuickPrompts() {
+      const bar = document.getElementById('agentQuickBar');
+      if (!bar) return;
+      const prompts = currentLang === 'en'
+        ? [
+            { label: 'Plan waves & maintenance windows', q: 'Propose a step-by-step wave plan and maintenance window schedule for this report.' },
+            { label: 'What can I fix today (no reboot)?', q: 'Which vulnerabilities and servers can I remediate right now without rebooting Windows?' },
+            { label: 'Highest-risk servers', q: 'Which servers are the highest risk and what dependencies (.NET, Java, SQL) should I watch out for?' },
+            { label: 'Pre-patching checklist', q: 'Give me a concise pre-patching and rollback checklist for these Windows Servers.' },
+          ]
+        : [
+            { label: 'Navrhni plán vln a oken', q: 'Navrhni konkrétní plán vln a servisních oken pro tento report.' },
+            { label: 'Co opravit hned (bez restartu)?', q: 'Co můžu na serverech opravit hned dnes bez restartu Windows OS?' },
+            { label: 'Nejrizikovější servery', q: 'Které servery a produkty jsou nejrizikovější a na jaké závislosti (.NET, Java, SQL) si dát pozor?' },
+            { label: 'Checklist před patchováním', q: 'Připrav mi stručný kontrolní a rollback checklist před nasazením těchto mitigací.' },
+          ];
+      bar.innerHTML = prompts.map((p, idx) =>
+        `<button type="button" class="agent-quick-btn" onclick="sendAgentQuick(${idx})">${esc(p.label)}</button>`
+      ).join('');
+      bar._prompts = prompts;
+    }
+
+    function sendAgentQuick(idx) {
+      const bar = document.getElementById('agentQuickBar');
+      if (!bar || !bar._prompts || !bar._prompts[idx]) return;
+      document.getElementById('agentInput').value = bar._prompts[idx].q;
+      sendAgentMessage();
+    }
+
+    async function checkAgentOllama() {
+      const url = localStorage.getItem('mitigace_ollama_url') || 'http://127.0.0.1:11434';
+      const statusEl = document.getElementById('agentStatusText');
+      const sel = document.getElementById('agentModelSelect');
+      try {
+        const res = await fetch(`/api/ai/status?url=${encodeURIComponent(url)}`);
+        const data = await res.json();
+        if (data.available && data.models && data.models.length) {
+          statusEl.innerHTML = `<span class="ai-dot ok"></span>${currentLang === 'en' ? 'Ollama ready (local)' : 'Ollama připravena (lokální)'}`;
+          const savedModel = localStorage.getItem('mitigace_ollama_model') || '';
+          sel.innerHTML = data.models.map(m => `<option value="${esc(m)}" ${m === savedModel ? 'selected' : ''}>${esc(m)}</option>`).join('');
+          document.getElementById('agentSendBtn').disabled = false;
+        } else {
+          statusEl.innerHTML = `<span class="ai-dot err"></span>${currentLang === 'en' ? 'Ollama offline / no models' : 'Ollama offline / bez modelů'}`;
+          sel.innerHTML = '<option value="">—</option>';
+          document.getElementById('agentSendBtn').disabled = true;
+        }
+      } catch (_) {
+        statusEl.innerHTML = `<span class="ai-dot err"></span>Ollama offline`;
+        document.getElementById('agentSendBtn').disabled = true;
+      }
+    }
+
+    function formatAgentMarkdown(text) {
+      let html = esc(text || '');
+      // Code fences ```...```
+      html = html.replace(/```(?:[a-zA-Z0-9_-]+)?\n([\s\S]*?)```/g, (_, code) => `<pre><code>${code}</code></pre>`);
+      // Inline code `...`
+      html = html.replace(/`([^`\n]+)`/g, '<code>$1</code>');
+      // Bold **...**
+      html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+      return html;
+    }
+
+    function renderAgentMessages() {
+      const box = document.getElementById('agentMessages');
+      if (!box) return;
+      box.innerHTML = agentHistory.map(m => `
+        <div class="agent-msg ${m.role === 'user' ? 'user' : 'assistant'}">${m.role === 'user' ? esc(m.content) : formatAgentMarkdown(m.content)}</div>
+      `).join('') + (agentBusy ? `<div class="agent-msg assistant muted">${currentLang === 'en' ? 'Thinking locally...' : 'Lokální agent přemýšlí...'}</div>` : '');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function sendAgentMessage() {
+      if (agentBusy) return;
+      const inp = document.getElementById('agentInput');
+      const text = (inp.value || '').trim();
+      const model = document.getElementById('agentModelSelect').value;
+      if (!text || !model) return;
+      try { localStorage.setItem('mitigace_ollama_model', model); } catch (_) {}
+
+      inp.value = '';
+      agentHistory.push({ role: 'user', content: text });
+      agentBusy = true;
+      renderAgentMessages();
+
+      try {
+        const url = localStorage.getItem('mitigace_ollama_url') || 'http://127.0.0.1:11434';
+        const excl = Array.from(excludedRules).join(',');
+        const res = await fetch('/api/ai/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            job_id: currentJobId,
+            exclude: excl || null,
+            messages: agentHistory,
+            model,
+            ollama_url: url,
+            lang: currentLang,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Chat failed');
+        agentHistory.push({ role: 'assistant', content: data.reply });
+      } catch (err) {
+        agentHistory.push({ role: 'assistant', content: `⚠️ ${err.message}` });
+      } finally {
+        agentBusy = false;
+        renderAgentMessages();
       }
     }
 

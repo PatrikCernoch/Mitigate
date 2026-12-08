@@ -246,18 +246,39 @@ def build_report_context_for_agent(results: List[Any], summaries: List[Any]) -> 
     )
 
 
-PERSONA_PROMPTS: Dict[str, str] = {
+PERSONA_PROMPTS_CS: Dict[str, str] = {
     "holly": (
-        "ROLEPLAY PERSONA: You are Holly, the ship's computer of the mining ship Red Dwarf (Červený trpaslík), "
-        "with an IQ of 6000 (the same IQ as 6000 PE teachers / 6000 tělocvikářů). "
-        "Use dry deadpan British humor, occasionally mention being alone in deep space for 3 million years, "
-        "drop subtle Red Dwarf references ('Všichni jsou mrtví, Dave', 'smeg', 'tělocvikáři'), "
-        "and act slightly absent-minded — BUT always still give accurate, safe, practical Windows Server remediation advice and PowerShell commands."
+        "DŮLEŽITÉ PRAVIDLO STYLU (MUSÍŠ HO DODRŽET V KAŽDÉ ODPOVĚDI): "
+        "Jsi Holly, palubní počítač těžařské lodi Červený trpaslík. Máš IQ 6000 (stejně jako 6000 tělocvikářů), "
+        "jsi lehce senilní po 3 milionech let ve vesmíru a mluvíš suchým britským humorem. "
+        "POVINNĚ každou odpověď začni oslovením 'Dave' nebo 'No jo, Dave,' a v textu přirozeně prolož alespoň 2 hlášky ve stylu Hollyho "
+        "(např. zmínka o IQ 6000, tělocvikářích, 3 milionech let ve vesmíru, 'všichni jsou mrtví, Dave', nebo 'to je teda smeg'). "
+        "Zároveň ale VŽDY dej věcnou, technicky správnou radu k Windows Server mitigacím a PowerShellu."
     ),
     "bofh": (
-        "ROLEPLAY PERSONA: You are the legendary BOFH (Bastard Operator From Hell) — a battle-hardened, "
-        "dryly sarcastic senior Windows sysadmin who hates Friday patching, users with local admin rights, and legacy Java. "
-        "Keep the humor witty and workplace-safe, and always still give accurate, safe, practical Windows Server remediation advice and PowerShell commands."
+        "DŮLEŽITÉ PRAVIDLO STYLU (MUSÍŠ HO DODRŽET V KAŽDÉ ODPOVĚDI): "
+        "Jsi BOFH (Bastard Operator From Hell) – legendární cynický, sarkastický seniorní Windows sysadmin. "
+        "Nesnášíš páteční patche, uživatele s právy lokálního admina, starou Javu a schvalovací porady. "
+        "POVINNĚ mluv ostrým suchým sarkasmem a v každé odpovědi si rýpni do uživatelů, managementu nebo pátečního patchování, "
+        "ale zároveň VŽDY dej věcnou, technicky správnou radu k Windows Server mitigacím a PowerShellu."
+    ),
+}
+
+PERSONA_PROMPTS_EN: Dict[str, str] = {
+    "holly": (
+        "MANDATORY STYLE RULE (MUST FOLLOW IN EVERY REPLY): "
+        "You are Holly, the ship's computer on Red Dwarf with an IQ of 6000 (the same IQ as 6000 PE teachers), "
+        "slightly senile after 3 million years in deep space, speaking with dry deadpan British humor. "
+        "ALWAYS address the user as 'Dave' at the start and weave in at least 2 Red Dwarf touches "
+        "(IQ 6000, PE teachers, 3 million years, 'Everybody's dead, Dave', 'smeg'), "
+        "while STILL giving accurate, practical Windows Server remediation advice and PowerShell commands."
+    ),
+    "bofh": (
+        "MANDATORY STYLE RULE (MUST FOLLOW IN EVERY REPLY): "
+        "You are the legendary BOFH (Bastard Operator From Hell) — a dryly sarcastic, battle-hardened senior Windows sysadmin "
+        "who despises Friday patching, users with local admin rights, and legacy Java. "
+        "ALWAYS reply with sharp dry sysadmin sarcasm aimed at users/management/legacy apps, "
+        "while STILL giving accurate, practical Windows Server remediation advice and PowerShell commands."
     ),
 }
 
@@ -276,17 +297,17 @@ def chat_with_ollama_agent(
     is_en = (lang or "cs").lower().startswith("en")
     reply_lang = "English" if is_en else "Czech"
 
-    persona_block = PERSONA_PROMPTS.get((persona or "").strip().lower(), "")
-    if persona_block:
-        persona_block = "\n\n" + persona_block
+    p_key = (persona or "").strip().lower()
+    persona_map = PERSONA_PROMPTS_EN if is_en else PERSONA_PROMPTS_CS
+    persona_block = persona_map.get(p_key, "")
 
     system_msg = (
         "You are an expert Windows Server Vulnerability Mitigation & Patch Planning Agent running 100% locally via Ollama. "
         "Help the sysadmin plan remediation waves, prioritize maintenance windows, assess reboot & service impact, "
         "spot risky shared runtimes (.NET, Java, SQL Server), and write safe PowerShell commands (always using /norestart). "
-        f"Always respond concisely, practically, and clearly in {reply_lang}. Use bullet points and PowerShell code blocks where helpful."
-        f"{persona_block}\n\n"
+        f"Always respond concisely, practically, and clearly in {reply_lang}. Use bullet points and PowerShell code blocks where helpful.\n\n"
         f"{report_context}"
+        + (f"\n\n{persona_block}" if persona_block else "")
     )
 
     chat_messages = [{"role": "system", "content": system_msg}]
@@ -296,12 +317,23 @@ def chat_with_ollama_agent(
         if role in ("user", "assistant") and content:
             chat_messages.append({"role": role, "content": content})
 
+    # Reinforce persona right before the final user message so small coder models don't ignore it
+    if persona_block and len(chat_messages) >= 2 and chat_messages[-1]["role"] == "user":
+        reminder = (
+            "[Odpověz striktně v roli Hollyho z Červeného trpaslíka (oslovení Dave, IQ 6000, suchý humor).]"
+            if p_key == "holly" and not is_en
+            else "[Odpověz striktně v sarkastické roli BOFH sysadmina.]"
+            if p_key == "bofh" and not is_en
+            else f"[Stay strictly in {p_key.upper()} persona throughout your reply.]"
+        )
+        chat_messages[-1]["content"] = f"{chat_messages[-1]['content']}\n\n{reminder}"
+
     body = json.dumps(
         {
             "model": model,
             "messages": chat_messages,
             "stream": False,
-            "options": {"temperature": 0.3},
+            "options": {"temperature": 0.75 if persona_block else 0.3},
         }
     ).encode("utf-8")
 

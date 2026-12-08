@@ -35,6 +35,15 @@ if errorlevel 1 (
     if errorlevel 1 goto :pip_error
 )
 
+where ollama >nul 2>nul
+if not errorlevel 1 (
+    tasklist /FI "IMAGENAME eq ollama.exe" 2>nul | find /I "ollama.exe" >nul
+    if errorlevel 1 (
+        echo [INFO] Spoustim lokalni Ollamu na pozadi...
+        start "" /B ollama serve >nul 2>nul
+    )
+)
+
 echo.
 echo ============================================================
 echo   Mitigace Vulnerabilit bezi na: http://127.0.0.1:8000

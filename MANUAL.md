@@ -89,6 +89,23 @@ Po rozkliknutí serveru můžeš nastavovat **Stav** (`Čeká`, `Rozpracováno`,
   ```
 - **Pozor u menších modelů (`1.5b` / `3b`):** Vždy si vygenerovaný PowerShell skript před uložením a spuštěním zkontroluj (zejména URL ke stažení a silent parametry). Menší modely umí občas vymyslet neexistující parametr nebo starší odkaz.
 
+### Zapnutí GPU akcelerace pro Intel Arc 140V (16GB) na Windows
+Na firemních noteboocích s integrovanou grafikou **Intel Arc 140V (16GB)** Ollama ve výchozím nastavení iGPU přeskočí a běží na `100% CPU`. Pro trvalé zapnutí přes **Vulkan** udělej jednou toto:
+
+1. **V PowerShellu** nastav natrvalo obě proměnné prostředí:
+   ```powershell
+   [Environment]::SetEnvironmentVariable("OLLAMA_VULKAN", "1", "User")
+   [Environment]::SetEnvironmentVariable("OLLAMA_IGPU_ENABLE", "1", "User")
+   ```
+   *(Alternativně v klasickém `cmd.exe`: `setx OLLAMA_VULKAN 1` a `setx OLLAMA_IGPU_ENABLE 1`.)*
+2. **Úplně restartuj Ollamu** (u hodin klikni pravým na ikonu Ollamy → **Quit**, případně `taskkill /F /IM ollama.exe /T`) a znovu ji spusť.
+3. **Ověř, že běží přes GPU** — po odeslání dotazu spusť v terminálu:
+   ```powershell
+   ollama ps
+   ```
+   Ve sloupci **`PROCESSOR`** by mělo být **`100% GPU`** (v logu `ollama serve` pak `library=Vulkan ... Intel(R) Arc(TM) 140V GPU (16GB)`).
+4. **Doporučené modely pro Arc 140V 16GB:** `qwen2.5-coder:7b` (skripty + plánování) a `llama3.1:8b` (AI Agent pro plánování vln).
+
 ### Jak lokální AI používat v aplikaci
 1. **Boční panel `AI Agent`** (tlačítko v horní liště):
    - Zná souhrn aktuálně nahraného reportu (včetně respektování vyškrtaných položek).

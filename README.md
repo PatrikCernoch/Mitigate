@@ -1,82 +1,63 @@
-# Mitigace Vulnerabilit – Windows Server
+# Mitigace Vulnerabilit – Windows Server (`v2.1`)
 
-Lokální (**100 % offline**) webová aplikace pro rychlé zpracování Excel/CSV reportů ze skenerů zranitelností (Nessus, Tenable, Qualys aj.) pro Windows Server. Převádí surová data na jasný plán mitigací po vlnách, PowerShell skripty, one-linery a hotové Excel výstupy pro zákazníka i interní tým.
+Lokální (**100 % offline**) webová aplikace pro rychlé zpracování Excel/CSV reportů ze skenerů zranitelností (Nessus, Tenable, Qualys aj.) pro Windows Server. Převádí surová data na jasný plán mitigací po vlnách, PowerShell skripty, one-linery, hotové Excel výstupy pro zákazníka i lokálního AI asistenta přes **Ollama**.
 
 > Kompletní uživatelský postup krok za krokem najdeš v souboru **[MANUAL.md](MANUAL.md)**.
+> *(Stabilní původní verze 1.0 je zálohovaná v git větvi `v1-backup` a tagu `v1.0`.)*
 
 ---
 
-## Hlavní funkce
-- **100 % lokální zpracování + CZ / EN rozhraní**: Žádná firemní data neodcházejí do cloudu. Celý web má v hlavičce přepínač jazyka **CZ | EN** (ukládá se v prohlížeči).
-- **Chytrý import & automatické čištění dat (QoL)**:
-  - Podporuje `.xlsx`, `.xlsm` a `.csv` s automatickým mapováním sloupců (i s ruční úpravou a výběrem listu).
-  - Pokud v reportu chybí `Hostname`, automaticky ho vytáhne z `DNS Name` / `FQDN` / `IP` / UNC cesty.
-  - Sjednocuje FQDN na krátký hostname (`srv01.corp.local` → `SRV01`), aby nevznikaly duplicity serverů.
-  - Automaticky extrahuje Windows cesty (`C:\Program Files\...`) z textu `Plugin Output`.
-- **36 lokálních pravidel + vlastní pravidla**:
-  - Prohlížeče: Google Chrome, Microsoft Edge, Mozilla Firefox
-  - Aplikace & nástroje: 7-Zip, Notepad++, Adobe Acrobat Reader, WinRAR, PuTTY, WinSCP, Git, VLC, FileZilla, VMware Tools, Visual Studio, VS Code, Wireshark, Citrix Workspace, SQL Server, SSMS, Apache/Tomcat
-  - Runtimes & knihovny: .NET / ASP.NET Core, Java / OpenJDK, Visual C++ Redistributable, Python, Node.js, SQL Server ODBC/OLE DB Driver, OpenSSH, OpenSSL, cURL
-  - Windows OS & Hardening: Windows KB aktualizace, SMBv1, slabé TLS/SSL (TLS 1.0/1.1, SWEET32), WinVerifyTrust (`CVE-2013-3900`), RDP NLA, Print Spooler, Windows Defender
-  - Úklid: Zastaralé instalačky v `Downloads` / `Temp` / `Desktop` (bezpečná karanténa místo instalace)
-  - Vlastní pravidla lze přidávat přímo v UI (ukládají se lokálně do `app/custom_rules.json`).
-- **Rozložení na vlny mitigací (Remediation Waves)**:
-  - Filtruje přímo na úrovni jednotlivých vulnerabilit / akcí:
-    - **Vlna 1: Bez restartu OS** (`NONE` / `APP_RESTART`)
-    - **Vlna 2: Restart OS** (`OS_REBOOT` / `OS_REBOOT_POSSIBLE`)
-    - **Vlna 3: Manuální inspekce** (nerozpoznané nálezy)
-- **Filtr vulnerabilit (vyškrtávání mimo rozsah)**:
-  - Jedním kliknutím vyškrtneš produkty, které se u zákazníka nedělají (např. `Python`, `Java`, `Visual Studio`). Vyškrtnuté položky okamžitě zmizí z vln, serverů, skriptů i ze všech Excel/ZIP exportů.
-- **Offline / DMZ režim (servery bez internetu)**:
-  - Přepne skripty na interní UNC share (např. `\\fileserver\mitigace`) a vygeneruje `00_download_packages.ps1` pro hromadné stažení instalaček na PC s internetem.
-- **Interaktivní checklist + reference**:
-  - Odškrtávání splněných akcí, stav serveru a poznámky (ukládají se v `localStorage` a propisují se do Excel exportů).
-  - Přímé odkazy na oficiální zdroje (výrobce, Microsoft Update Catalog pro KB, NVD pro CVE).
+## Hlavní funkce (`v2.1`)
+- **Čisté technické UI (Dark / Light režim + CZ / EN)**: Ostrý enterprise design bez vizuálního šumu, přepínač jazyka **CZ | EN** a přepínač světlého/tmavého motivu v hlavičce. Žádná firemní data neodcházejí do cloudu.
+- **Chytrý import, Windows Server filtr & automatické čištění dat**:
+  - Podporuje `.xlsx`, `.xlsm` a `.csv` s automatickým mapováním sloupců a výběrem listu.
+  - **Pouze Windows Servery** (zapnuto ve výchozím stavu): automaticky odfiltruje Linux, macOS, ESXi, síťové prvky a klientské stanice Windows 10/11.
+  - Automaticky doplní chybějící `Hostname` z `DNS Name` / `FQDN` / `IP` / UNC cesty, sjednotí FQDN na krátký název a vytáhne Windows cesty z `Plugin Output`.
+- **36 lokálních pravidel + automatické učení**:
+  - Prohlížeče, běžné utility, vývojářské nástroje, runtimes (.NET, Java, VC++, Python, Node.js), SQL Server/SSMS/Driver, Windows KB aktualizace, hardening (SMBv1, TLS 1.0/1.1, WinVerifyTrust, RDP NLA, Print Spooler) i úklid starých instalaček.
+  - **Auto-učení**: neznámé vulnerability z nahraného Excelu se automaticky ukládají bez duplicit do `app/custom_rules.json` (v záložce *Pravidla* je lze upravovat i mazat).
+- **100 % lokální AI přes Ollama (volitelné)**:
+  - **AI Agent (boční panel)**: pomáhá s plánováním vln, servisních oken, vyhodnocením rizik a PowerShell postupy nad aktuálně nahraným reportem.
+  - **Doplnění skriptu u neznámé vulnerability**: tlačítko *Zeptat se AI* navrhne typ restartu, postup a PowerShell skript (s automatickou anonymizací IP a `C:\Users\<USER>\...`, nikdy neposílá hostname ani zákazníka) a uloží ho do lokálních pravidel.
+- **Vlny mitigací & vyškrtávání mimo rozsah**:
+  - Filtrování na úrovni jednotlivých vulnerabilit: **Vlna 1 (Bez restartu OS)**, **Vlna 2 (Restart OS)**, **Vlna 3 (Manuální inspekce)**.
+  - **Filtr vulnerabilit**: jedním klikem vyškrtneš položky, které se nedělají (např. `Python`, `Java`) — zmizí z vln, serverů, skriptů i ze všech Excel/ZIP exportů.
+- **Offline / DMZ režim**:
+  - Přepne skripty na interní UNC share (např. `\\fileserver\mitigace`) a vygeneruje `00_download_packages.ps1`.
 - **Exporty**:
-  1. **Výstup pro zákazníka (`EN .xlsx`)** – přesně 3 listy: `Report` (17 sloupců), `Remediation Summary` (7 fixních bucketů + 18 sloupců detailu), `Product Breakdown` (automatická detekce produktu/vlastníka z cest v `Plugin Output`). Vždy 100 % v angličtině.
-  2. **Interní Excel (`.xlsx`)** – 3 listy (`Přehled dle serverů` / `Server Overview`, `Detailní mitigace` / `Detailed Mitigations`, `Statistika` / `Statistics`) v jazyce podle zvoleného přepínače CZ/EN.
-  3. **PowerShell skripty (`.zip`)** – deduplikovaný `.ps1` pro každý server (UTF-8 s BOM pro PowerShell 5.1, logování přes `Start-Transcript` do `C:\Temp\Mitigace\Logs\`) + případně `00_download_packages.ps1`.
+  1. **Výstup pro zákazníka (`EN .xlsx`)** – 3 listy (`Report`, `Remediation Summary`, `Product Breakdown`) s nativními Excel tabulkami, pruhováním, filtry a automatickou detekcí produktu/vlastníka z cest. Vždy 100 % anglicky.
+  2. **Interní Excel (`.xlsx`)** – 3 listy v jazyce podle přepínače `CZ | EN` včetně stavů a poznámek z checklistu.
+  3. **PowerShell skripty (`.zip`)** – deduplikovaný `.ps1` pro každý server (UTF-8 s BOM, logování do `C:\Temp\Mitigace\Logs\`).
 
 ---
 
 ## Spuštění na Windows (Visual Studio Code)
 
 ### 0. Požadavky (stačí jednou)
-1. **Python 3.9+** – stáhni z [python.org/downloads](https://www.python.org/downloads/) (při instalaci **zaškrtni „Add python.exe to PATH“**).
-2. **Git for Windows** – stáhni z [git-scm.com](https://git-scm.com/download/win).
-3. **Visual Studio Code** – stáhni z [code.visualstudio.com](https://code.visualstudio.com/).
+1. **Python 3.9+** – [python.org/downloads](https://www.python.org/downloads/) (zaškrtni **„Add python.exe to PATH“**).
+2. **Git for Windows** – [git-scm.com](https://git-scm.com/download/win).
+3. **Visual Studio Code** – [code.visualstudio.com](https://code.visualstudio.com/).
+4. *(Volitelné pro lokální AI)* **Ollama** – [ollama.com/download](https://ollama.com/download) + v terminálu `ollama pull qwen2.5-coder:7b`.
 
 ### 1. Stažení projektu do VS Code
-1. Otevři **Visual Studio Code**.
-2. Otevři terminál (**Terminal → New Terminal** nebo `` Ctrl+` ``).
-3. Naklonuj repozitář:
-   ```powershell
-   cd C:\
-   mkdir Projects -Force
-   cd C:\Projects
-   git clone https://github.com/PatrikCernoch/Mitigate.git
-   ```
-4. Ve VS Code otevři složku **File → Open Folder...** → `C:\Projects\Mitigate`.
+```powershell
+cd C:\
+mkdir Projects -Force
+cd C:\Projects
+git clone https://github.com/PatrikCernoch/Mitigate.git
+```
+Ve VS Code otevři složku **File → Open Folder...** → `C:\Projects\Mitigate`.
 
-### 2. Nejrychlejší spuštění (1 příkaz)
+### 2. Spuštění (1 příkaz v terminálu VS Code)
 ```powershell
 .\start.bat
 ```
-- Při prvním spuštění vytvoří `.venv`, nainstaluje závislosti, spustí server a otevře **http://127.0.0.1:8000**.
-- Aplikaci ukončíš v terminálu stiskem **`Ctrl+C`**.
+Otevře **http://127.0.0.1:8000**. Ukončíš přes **`Ctrl+C`**.
 
-### 3. Ruční spuštění (alternativa)
-```powershell
-python -m venv .venv
-.\.venv\Scripts\pip.exe install -r requirements.txt
-.\.venv\Scripts\uvicorn.exe app.main:app --host 127.0.0.1 --port 8000
-```
-
-> **Poznámka k firemní síti / ExecutionPolicy:** Příkazy volají přímo `.exe` v `.venv\Scripts\`, takže nevyžadují `Activate.ps1`. Internet je potřeba jen při prvním `pip install`.
-
-### 4. Stažení aktualizací z GitHubu
+### 3. Aktualizace z GitHubu
 ```powershell
 git pull
+.\start.bat
 ```
 
 ---
@@ -86,7 +67,7 @@ git pull
 chmod +x start.sh
 ./start.sh
 ```
-Otevři v prohlížeči **http://127.0.0.1:8000**.
+Otevři **http://127.0.0.1:8000**.
 
 ---
 
@@ -94,14 +75,17 @@ Otevři v prohlížeči **http://127.0.0.1:8000**.
 ```text
 Mitigace/
 ├── app/
-│   ├── main.py              # FastAPI backend & API endpointy
-│   ├── engine.py            # Pravidlový engine, deduplikace, CVE/KB/reference
-│   ├── excel_io.py          # Parser Excel/CSV, QoL čištění, interní Excel & ZIP export
-│   ├── customer_export.py   # Zákaznický 3listový EN Excel (Report / Summary / Breakdown)
+│   ├── main.py              # FastAPI backend & API endpointy (včetně AI / exportů)
+│   ├── engine.py            # Pravidlový engine, deduplikace, auto-učení, reference
+│   ├── excel_io.py          # Parser Excel/CSV, Windows Server filtr, QoL, interní export
+│   ├── customer_export.py   # Zákaznický 3listový EN Excel (nativní tabulky, pruhy, filtry)
 │   ├── offline_mode.py      # Offline/DMZ balíčky a generátor 00_download_packages.ps1
+│   ├── ollama_ai.py         # 100 % lokální Ollama integrace (AI Agent + generátor skriptů)
 │   ├── models.py            # Datové modely
 │   ├── rules_data.json      # Katalog 36 lokálních pravidel
-│   └── static/index.html    # Webové rozhraní (CZ/EN, vlny, filtr, checklist)
+│   └── static/
+│       ├── index.html       # Webové rozhraní v2.1
+│       └── styles.css       # Ostrý enterprise design systém (Dark / Light)
 ├── tests/test_app.py        # Automatické testy (pytest)
 ├── examples/                # Vzorový Excel report
 ├── start.bat / start.sh     # Spouštěcí skripty (Windows / macOS & Linux)

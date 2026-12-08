@@ -15,7 +15,7 @@
       <div>
         <div class="brand-title-row">
           <h1 id="appTitle" data-i18n="appTitle">Mitigace Vulnerabilit</h1>
-          <span class="version-tag">v2.0</span>
+          <span class="version-tag">v2.1</span>
         </div>
         <div class="brand-sub" data-i18n="appSubtitle">Windows Server • Excel → jasný postup, restarty a PowerShell skripty</div>
       </div>
@@ -189,51 +189,64 @@
         </div>
 
         <div id="cleanupBar" class="egg-banner hidden"></div>
-        <div id="learnedBar" class="egg-banner hidden" style="border-color: rgba(56, 189, 248, 0.4); background: rgba(56, 189, 248, 0.09);"></div>
+        <div id="learnedBar" class="egg-banner hidden"></div>
 
-        <!-- Offline / DMZ mode bar -->
-        <div id="offlinePanel" class="offline-panel">
-          <div class="offline-top">
-            <div class="offline-controls">
-              <label class="toggle-label">
-                <input type="checkbox" id="offlineToggle" onchange="onOfflineToggleChange()" />
-                <span data-i18n="offlineToggleLabel">Offline / DMZ režim (servery bez internetu)</span>
-              </label>
-              <input type="text" id="offlineShareInput" value="\\fileserver\mitigace" placeholder="\\fileserver\mitigace" style="width: 240px; padding: 6px 10px; font-size: 12.5px;" class="hidden" />
-              <button class="btn btn-primary btn-sm hidden" id="applyOfflineBtn" onclick="runAnalysis(true)" data-i18n="btnRegenScripts">Přegenerovat skripty</button>
-            </div>
-            <div id="offlineDownloadWrap" class="hidden">
-              <a id="downloadPackagesBtn" class="btn btn-secondary btn-sm" href="#" style="border-color: rgba(245, 158, 11, 0.5);" data-i18n="btnDownloadPkgs">Stáhnout 00_download_packages.ps1</a>
-            </div>
-          </div>
-          <div id="offlinePackagesInfo" class="hidden" style="margin-top:8px;">
-            <div class="muted" style="font-size:12px;" id="offlineStepsHint">
-              1) Spusť <code class="hl-cmd">00_download_packages.ps1</code> na PC s internetem → 2) Zkopíruj stažené soubory do <code class="hl-path" id="offlineShareEcho"></code> → 3) Spusť serverové skripty (už bez internetu).
-            </div>
-            <div class="pkg-chips" id="offlinePkgChips"></div>
-          </div>
-        </div>
-
-        <!-- Remediation Waves selector -->
+        <!-- Remediation Waves (unified 4-column sharp grid) -->
         <div class="waves-section" id="wavesSection">
-          <div class="section-kicker" data-i18n="wavesTitle">Rozložení na vlny mitigací</div>
           <div class="waves-grid" id="wavesGrid"></div>
         </div>
 
-        <!-- Vulnerability / Product exclusion filter -->
-        <div class="vuln-filter-panel" id="vulnFilterPanel">
-          <div class="vuln-filter-head">
-            <div class="vuln-filter-title">
+        <!-- Compact collapsible Vulnerability Filter -->
+        <details class="compact-drawer" id="vulnFilterPanel">
+          <summary>
+            <span style="display:inline-flex; align-items:center; gap:8px;">
               <span data-i18n="vulnFilterTitle">Filtr vulnerabilit (kliknutím vyškrtneš věci, které se nedělají)</span>
               <span id="vulnExcludedBadge" class="vuln-excluded-badge hidden"></span>
+            </span>
+            <span class="muted" style="font-size:11px;">▾</span>
+          </summary>
+          <div class="compact-drawer-body">
+            <div class="vuln-filter-head">
+              <span class="muted" style="font-size:11.5px;">Vyškrtnuté položky se skryjí i ve všech Excel / ZIP exportech.</span>
+              <div class="btn-row">
+                <button type="button" class="btn btn-ghost btn-sm" onclick="selectAllRules()" data-i18n="btnSelectAll">Vybrat vše</button>
+                <button type="button" class="btn btn-ghost btn-sm" onclick="deselectAllRules()" data-i18n="btnDeselectAll">Zrušit vše</button>
+              </div>
             </div>
-            <div class="btn-row">
-              <button type="button" class="btn btn-ghost btn-sm" onclick="selectAllRules()" data-i18n="btnSelectAll">Vybrat vše</button>
-              <button type="button" class="btn btn-ghost btn-sm" onclick="deselectAllRules()" data-i18n="btnDeselectAll">Zrušit vše</button>
+            <div class="vuln-chips" id="vulnChips"></div>
+          </div>
+        </details>
+
+        <!-- Compact collapsible Offline / DMZ mode -->
+        <details class="compact-drawer">
+          <summary>
+            <span data-i18n="offlineToggleLabel">Offline / DMZ režim (servery bez internetu)</span>
+            <span class="muted" style="font-size:11px;">▾</span>
+          </summary>
+          <div class="compact-drawer-body">
+            <div id="offlinePanel" class="offline-panel">
+              <div class="offline-top">
+                <div class="offline-controls">
+                  <label class="toggle-label">
+                    <input type="checkbox" id="offlineToggle" onchange="onOfflineToggleChange()" />
+                    <span data-i18n="offlineToggleLabel">Offline / DMZ režim (servery bez internetu)</span>
+                  </label>
+                  <input type="text" id="offlineShareInput" value="\\fileserver\mitigace" placeholder="\\fileserver\mitigace" style="width: 240px; padding: 5px 9px; font-size: 12px;" class="hidden" />
+                  <button class="btn btn-primary btn-sm hidden" id="applyOfflineBtn" onclick="runAnalysis(true)" data-i18n="btnRegenScripts">Přegenerovat skripty</button>
+                </div>
+                <div id="offlineDownloadWrap" class="hidden">
+                  <a id="downloadPackagesBtn" class="btn btn-secondary btn-sm" href="#" data-i18n="btnDownloadPkgs">Stáhnout 00_download_packages.ps1</a>
+                </div>
+              </div>
+              <div id="offlinePackagesInfo" class="hidden" style="margin-top:8px;">
+                <div class="muted" style="font-size:12px;" id="offlineStepsHint">
+                  1) Spusť <code class="hl-cmd">00_download_packages.ps1</code> na PC s internetem → 2) Zkopíruj stažené soubory do <code class="hl-path" id="offlineShareEcho"></code> → 3) Spusť serverové skripty (už bez internetu).
+                </div>
+                <div class="pkg-chips" id="offlinePkgChips"></div>
+              </div>
             </div>
           </div>
-          <div class="vuln-chips" id="vulnChips"></div>
-        </div>
+        </details>
 
         <div class="stats-grid" id="statsGrid"></div>
 

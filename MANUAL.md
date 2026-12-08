@@ -1,93 +1,106 @@
-# Uživatelský manuál – Mitigace Vulnerabilit
+# Uživatelský manuál – Mitigace Vulnerabilit (`v2.1`)
 
-Tento návod tě provede kompletním pracovním postupem od nahrání reportu ze skeneru až po předání výsledků zákazníkovi a spuštění opravných skriptů na Windows serverech.
+Tento návod tě provede kompletním postupem od nahrání reportu ze skeneru přes plánování po vlnách a práci s lokálním AI agentem až po předání Excelu zákazníkovi a spuštění `.ps1` skriptů na Windows serverech.
 
 ---
 
-## 1. Spuštění a volba jazyka
+## 1. Spuštění, jazyk a vzhled
 1. Spusť aplikaci přes `.\start.bat` (Windows) nebo `./start.sh` (macOS/Linux).
 2. Otevři v prohlížeči **http://127.0.0.1:8000**.
-3. V pravém horním rohu můžeš kdykoliv přepnout jazyk celého rozhraní mezi **CZ** a **EN**.
-   - **Zákaznický Excel export** je vždy 100 % v angličtině.
-   - **Interní Excel export** se automaticky generuje v jazyce, který máš právě zvolený (`CZ` / `EN`).
+3. V horní liště můžeš kdykoliv přepnout:
+   - **CZ | EN** – přepne celé webové rozhraní i jazyk **Interního Excelu** (zákaznický Excel je vždy 100 % v angličtině).
+   - **Ikona slunce / měsíce** – přepne **Tmavý / Světlý režim** (světlý režim se skvěle hodí pro sdílení obrazovky nebo prezentaci před zákazníkem).
+   - **AI Agent** – otevře pravý boční panel lokálního AI asistenta (přes Ollama).
 
 ---
 
 ## 2. Krok 1 – Nahrání reportu
-1. Přetáhni Excel (`.xlsx`, `.xlsm`) nebo `.csv` ze skeneru (Nessus, Tenable, Qualys apod.) do upload zóny, nebo klikni pro výběr souboru.
-2. Pokud si chceš aplikaci jen vyzkoušet, klikni na **Vyzkoušet rovnou na vzorovém Excelu**.
+1. Přetáhni Excel (`.xlsx`, `.xlsm`) nebo `.csv` do upload pole, nebo klikni pro výběr.
+2. Pro rychlé vyzkoušení můžeš kliknout na **Vyzkoušet rovnou na vzorovém Excelu**.
 
 ---
 
-## 3. Krok 2 – Kontrola mapování sloupců
-1. Aplikace automaticky rozpozná sloupce (`Hostname`, `Problém / Plugin name`, `Umístění souboru / Plugin Output`, `Závažnost`, `CVE`, `Poznámka`).
+## 3. Krok 2 – Kontrola sloupců a Windows Server filtr
+1. Aplikace automaticky namapuje sloupce (`Hostname`, `Problém / Plugin name`, `Umístění souboru / Plugin Output`, `Závažnost`, `CVE`, `Poznámka`).
 2. Pokud má Excel více listů, vyber správný list v poli **List v Excelu**.
-3. Zkontroluj náhled prvních 5 řádků a klikni na **Vygenerovat řešení a skripty**.
+3. **Pouze Windows Servery** (zaškrtnuto ve výchozím stavu): automaticky odfiltruje Linux, Ubuntu, RHEL, ESXi, síťové prvky a klientské stanice Windows 10/11. Pokud chceš zpracovat vše bez filtru, volbu odškrtni.
+4. Klikni na **Vygenerovat řešení a skripty**.
 
-### Co aplikace automaticky opraví na pozadí
-- **Chybějící Hostname**: doplní se z `DNS Name`, `FQDN`, `IP` nebo z UNC cesty.
-- **FQDN vs. krátký název**: `server01.firma.local` a `SERVER01` se sloučí pod jeden server.
-- **Chybějící cesta souboru**: pokud je cesta ukrytá uvnitř textu `Plugin Output`, aplikace ji automaticky vytáhne.
+### Automatické čištění dat & auto-učení na pozadí
+- **Chybějící Hostname**: doplní se z `DNS Name`, `FQDN`, `IP` nebo UNC cesty.
+- **FQDN sjednocení**: `srv01.firma.local` a `SRV01` se sloučí pod jeden server.
+- **Cesty z textu**: Windows cesty z `Plugin Output` se vytáhnou automaticky.
+- **Auto-učení pravidel**: neznámé vulnerability z reportu se automaticky uloží do lokálního `app/custom_rules.json` (bez duplicit), takže příště už se rozpoznají samy.
 
 ---
 
-## 4. Krok 3 – Práce s Plánem mitigací
+## 4. Krok 3 – Plán mitigací
 
-### A) Rozložení na vlny mitigací (Remediation Waves)
-Nad statistikami najdeš 4 klikatelné karty vln. Filtrování funguje **na úrovni jednotlivých vulnerabilit**, ne celých serverů:
-- **Všechny servery** – kompletní seznam všech nálezů.
-- **Vlna 1: Bez restartu OS** – zobrazí u serverů **jen** ty vulnerability, které lze opravit ihned bez restartu Windows (prohlížeče, 7-Zip, Notepad++, Citrix Workspace, úklid starých instalaček atd.).
-- **Vlna 2: Restart OS** – zobrazí **jen** vulnerability vyžadující nebo potenciálně vyžadující restart OS (Windows KB, SMBv1, TLS hardening, .NET, SQL Server atd.) vhodné do servisního okna.
-- **Vlna 3: Manuální inspekce** – zobrazí **jen** nerozpoznané položky, které vyžadují ruční ověření.
+Při vstupu na Krok 3 jsou všechny servery sbalené pro maximální přehlednost (v horní liště máš tlačítka **Rozbalit vše / Sbalit vše** a živý **Celkový postup**).
 
-> **Tip:** Když máš vybranou např. Vlnu 1, i záložka **PowerShell skript (.ps1)** a tlačítko **Kopírovat celý skript** uvnitř serveru obsahují jen akce z této vlny!
+### A) Rozložení na vlny (4-sloupcový pás)
+Filtrování funguje **na úrovni jednotlivých vulnerabilit**, ne jen celých serverů:
+- **Všechny servery** – vše z reportu.
+- **Vlna 1: Bez restartu OS** – u serverů zobrazí **jen** vulnerability, které opravíš hned bez restartu Windows (`NONE` / `APP_RESTART`), včetně odpovídajícího vyfiltrovaného PowerShell skriptu.
+- **Vlna 2: Restart OS** – zobrazí **jen** vulnerability vyžadující nebo potenciálně vyžadující restart OS do servisního okna (`OS_REBOOT` / `OS_REBOOT_POSSIBLE`).
+- **Vlna 3: Manuální inspekce** – zobrazí **jen** nerozpoznané položky k ruční kontrole.
 
-### B) Filtr vulnerabilit (vyškrtávání mimo rozsah)
-Pod vlnami je panel **Filtr vulnerabilit** s čipy všech produktů nalezených v reportu (např. `✓ Python (14)`, `✓ Oracle Java (35)`, `✓ Mozilla Firefox (22)`):
-- **Kliknutím na čip** ho vyškrtneš (`✕ Python`) – položka okamžitě zmizí ze všech vln, ze seznamu serverů, ze skriptů **i ze všech exportů** (Zákaznický Excel, Interní Excel i `.zip`).
-- Tlačítky **Vybrat vše / Zrušit vše** filtr kdykoliv resetuješ.
+### B) Filtr vulnerabilit (sbalitelná lišta pod vlnami)
+Rozklikni lištu **Filtr vulnerabilit**:
+- Kliknutím na libovolný produkt (např. `Python`, `Oracle Java`, `Visual Studio`) ho vyškrtneš.
+- Vyškrtnuté položky okamžitě zmizí z vln, seznamu serverů, skriptů **i ze všech exportů** (Zákaznický Excel, Interní Excel i `.zip`).
 
-### C) Offline / DMZ režim (servery bez internetu)
-Pokud servery nemají přístup na internet:
-1. Zaškrtni **Offline / DMZ režim (servery bez internetu)**.
-2. Zadej cestu k internímu sdílenému úložišti (např. `\\fileserver\mitigace`) a klikni na **Přegenerovat skripty**.
-3. Stáhni **00_download_packages.ps1** a spusť ho na stanici s internetem – stáhne jen potřebné instalační balíčky.
-4. Zkopíruj stažené balíčky na cílový UNC share.
-5. Vygenerované serverové `.ps1` skripty už instalují vše lokálně ze share bez připojení k internetu.
+### C) Offline / DMZ režim (sbalitelná lišta)
+Pro servery bez přístupu na internet rozklikni **Offline / DMZ režim**:
+1. Zaškrtni přepínač, zadej cestu k internímu share (např. `\\fileserver\mitigace`) a klikni na **Přegenerovat skripty**.
+2. Stáhni **00_download_packages.ps1** a spusť ho na stanici s internetem – stáhne potřebné instalačky.
+3. Zkopíruj je na cílový share; serverové `.ps1` skripty už instalují lokálně bez internetu.
 
 ### D) Interaktivní checklist a poznámky
-Po rozkliknutí karty serveru můžeš:
-- Přepnout **Stav** (`Čeká`, `Rozpracováno`, `Hotovo`, `Čeká na servisní okno`, `False Positive / Výjimka`).
-- Dopsat **Poznámku** (např. datum servisního okna nebo důvod výjimky).
-- Odškrtávat jednotlivé akce – když odškrtneš všechny, server se automaticky přepne do stavu **Hotovo**.
-- Všechny stavy a poznámky se průběžně ukládají v prohlížeči a automaticky se propisují do Excel exportů (v zákaznickém exportu přeložené do angličtiny).
+Po rozkliknutí serveru můžeš nastavovat **Stav** (`Čeká`, `Rozpracováno`, `Hotovo`, `Čeká na servisní okno`, `False Positive / Výjimka`), dopisovat **Poznámku** a odškrtávat jednotlivé akce. Vše se ukládá v prohlížeči a automaticky propisuje do Excel exportů.
 
 ---
 
-## 5. Exporty a předání zákazníkovi
+## 5. Lokální AI Agent & generování skriptů (Ollama – 100 % offline)
+
+### Nastavení Ollamy (stačí jednou)
+1. Nainstaluj **Ollama** z [ollama.com/download](https://ollama.com/download).
+2. V terminálu stáhni lokální model (doporučeno pro PowerShell a IT plánování):
+   ```bash
+   ollama pull qwen2.5-coder:7b
+   ```
+   *(Na slabším PC bez GPU můžeš použít menší `qwen2.5-coder:3b`.)*
+
+### Jak lokální AI používat v aplikaci
+1. **Boční panel `AI Agent`** (tlačítko v horní liště):
+   - Zná souhrn aktuálně nahraného reportu (včetně respektování vyškrtaných položek).
+   - Má 4 jednoklikové akce (*Navrhni plán vln a oken*, *Co opravit hned bez restartu*, *Nejrizikovější servery*, *Checklist před patchováním*) nebo mu můžeš psát vlastní dotazy.
+2. **Doplnění skriptu u neznámé vulnerability (`Zeptat se AI`)**:
+   - U každé nerozpoznané nebo auto-uložené akce (i v záložce **Pravidla**) klikni na **Zeptat se AI**.
+   - Aplikace před dotazem automaticky odstraní IP adresy a uživatelská jména z cest (`C:\Users\<USER>\...`) a nikdy neposílá hostname ani název zákazníka.
+   - Vygenerovaný postup a PowerShell skript si v okně zkontroluješ/upravíš a jedním klikem uložíš do `app/custom_rules.json`.
+
+---
+
+## 6. Exporty a předání zákazníkovi
 
 | Tlačítko | Formát | Obsah |
 |---|---|---|
-| **Výstup pro zákazníka (EN .xlsx)** | Excel (vždy EN) | 3 listy přesně pro předání zákazníkovi: `Report` (17 sloupců včetně `Bucket`, `Mitigation status/notes`, `Installer link`), `Remediation Summary` (7 fixních bucketů + detail po pluginech), `Product Breakdown` (vlastník/produkt odvozený z cest v `Plugin Output`). |
-| **Interní Excel (.xlsx)** | Excel (CZ / EN) | 3 listy pro admin tým: `Přehled dle serverů` / `Server Overview`, `Detailní mitigace` / `Detailed Mitigations` (včetně one-linerů a referencí), `Statistika` / `Statistics`. |
-| **Stáhnout skripty (.zip)** | ZIP | Jeden deduplikovaný `<hostname>_mitigace.ps1` pro každý server (UTF-8 s BOM), `README_postup.txt` a v Offline režimu i `00_download_packages.ps1`. |
+| **Výstup pro zákazníka (EN .xlsx)** | Excel (vždy EN) | 3 listy s nativními Excel tabulkami, pruhováním a filtry: `Report` (17 sloupců), `Remediation Summary` (7 bucketů + detail po pluginech), `Product Breakdown` (vlastník/produkt odvozený z cest v `Plugin Output`). |
+| **Interní Excel (.xlsx)** | Excel (CZ / EN) | 3 listy pro admin tým (`Přehled dle serverů` / `Server Overview`, `Detailní mitigace` / `Detailed Mitigations`, `Statistika` / `Statistics`) včetně one-linerů, referencí a stavů z checklistu. |
+| **Stáhnout skripty (.zip)** | ZIP | Deduplikovaný `<hostname>_mitigace.ps1` pro každý server (UTF-8 s BOM), `README_postup.txt` a v Offline režimu `00_download_packages.ps1`. |
 
 ---
 
-## 6. Spuštění PowerShell skriptu na Windows Serveru
-1. Zkopíruj `<hostname>_mitigace.ps1` na cílový server (např. do `C:\Temp\`).
-2. Otevři **PowerShell jako Administrátor**.
-3. Spusť skript:
+## 7. Spuštění PowerShell skriptu na Windows Serveru
+1. Zkopíruj `<hostname>_mitigace.ps1` na server (např. `C:\Temp\`).
+2. Otevři **PowerShell jako Administrátor** a spusť:
    ```powershell
    powershell.exe -ExecutionPolicy Bypass -File C:\Temp\SRV01_mitigace.ps1
    ```
-4. Průběh se automaticky ukládá do logu v `C:\Temp\Mitigace\Logs\`.
-5. Instalátory běží s parametrem `/norestart` – server se **nikdy sám nerestartuje** bez tvého vědomí.
+3. Log se automaticky uloží do `C:\Temp\Mitigace\Logs\`. Instalátory běží s `/norestart`, takže server se nikdy nerestartuje samovolně.
 
 ---
 
-## 7. Přidání vlastního pravidla
-Pokud máš ve firmě interní aplikaci, která padá do **Manuální inspekce**:
-1. Přepni se v horním menu na záložku **Pravidla**.
-2. Vyplň ID, název, klíčová slova (nebo část cesty souboru), typ restartu, stručný postup a PowerShell skript.
-3. Klikni na **Uložit pravidlo** – uloží se lokálně do `app/custom_rules.json` a od příští analýzy se aplikuje automaticky.
+## 8. Správa vlastních pravidel
+V záložce **Pravidla** vidíš všech 36 vestavěných pravidel i vlastní / automaticky naučená pravidla (která můžeš kdykoliv jedním kliknutím smazat tlačítkem **Smazat** nebo doplnit přes lokální AI).

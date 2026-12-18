@@ -1,33 +1,34 @@
-# Mitigace Vulnerabilit – Windows Server (`v2.1`)
+# Mitigace Vulnerabilit – Windows Server (`v3.0`)
 
-Lokální (**100 % offline**) webová aplikace pro rychlé zpracování Excel/CSV reportů ze skenerů zranitelností (Nessus, Tenable, Qualys aj.) pro Windows Server. Převádí surová data na jasný plán mitigací po vlnách, PowerShell skripty, one-linery, hotové Excel výstupy pro zákazníka i lokálního AI asistenta přes **Ollama**.
+Lokální (**100 % offline**) platforma pro kompletní řízení remediačních kampaní na Windows Serverech: od importu skenu přes matematickou prioritizaci rizika (**CISA KEV + EPSS Pareto**), plánování servisních oken (**CAB / RFC + `.ics`**), kryptograficky ověřené PowerShell skripty a WinRM orchestrátor až po zpětnou verifikaci (**Verify JSON**), porovnání skenů v čase (**SQLite Diff & SLA**) a manažerský **Executive PDF/HTML report**.
 
 > Kompletní uživatelský postup krok za krokem najdeš v souboru **[MANUAL.md](MANUAL.md)**.
-> *(Stabilní původní verze 1.0 je zálohovaná v git větvi `v1-backup` a tagu `v1.0`.)*
+> *(Zálohy předchozích verzí: `v1-backup` / tag `v1.0` a lokální `backups/mitigace_v2_backup.zip`.)*
 
 ---
 
-## Hlavní funkce (`v2.1`)
-- **Čisté technické UI (Dark / Light režim + CZ / EN)**: Ostrý enterprise design bez vizuálního šumu, přepínač jazyka **CZ | EN** a přepínač světlého/tmavého motivu v hlavičce. Žádná firemní data neodcházejí do cloudu.
-- **Chytrý import, Windows Server filtr & automatické čištění dat**:
-  - Podporuje `.xlsx`, `.xlsm` a `.csv` s automatickým mapováním sloupců a výběrem listu.
-  - **Pouze Windows Servery** (zapnuto ve výchozím stavu): automaticky odfiltruje Linux, macOS, ESXi, síťové prvky a klientské stanice Windows 10/11.
-  - Automaticky doplní chybějící `Hostname` z `DNS Name` / `FQDN` / `IP` / UNC cesty, sjednotí FQDN na krátký název a vytáhne Windows cesty z `Plugin Output`.
-- **36 lokálních pravidel + automatické učení**:
-  - Prohlížeče, běžné utility, vývojářské nástroje, runtimes (.NET, Java, VC++, Python, Node.js), SQL Server/SSMS/Driver, Windows KB aktualizace, hardening (SMBv1, TLS 1.0/1.1, WinVerifyTrust, RDP NLA, Print Spooler) i úklid starých instalaček.
-  - **Auto-učení**: neznámé vulnerability z nahraného Excelu se automaticky ukládají bez duplicit do `app/custom_rules.json` (v záložce *Pravidla* je lze upravovat i mazat).
-- **100 % lokální AI přes Ollama (volitelné)**:
-  - **AI Agent (boční panel)**: pomáhá s plánováním vln, servisních oken, vyhodnocením rizik a PowerShell postupy nad aktuálně nahraným reportem.
-  - **Doplnění skriptu u neznámé vulnerability**: tlačítko *Zeptat se AI* navrhne typ restartu, postup a PowerShell skript (s automatickou anonymizací IP a `C:\Users\<USER>\...`, nikdy neposílá hostname ani zákazníka) a uloží ho do lokálních pravidel.
-- **Vlny mitigací & vyškrtávání mimo rozsah**:
-  - Filtrování na úrovni jednotlivých vulnerabilit: **Vlna 1 (Bez restartu OS)**, **Vlna 2 (Restart OS)**, **Vlna 3 (Manuální inspekce)**.
-  - **Filtr vulnerabilit**: jedním klikem vyškrtneš položky, které se nedělají (např. `Python`, `Java`) — zmizí z vln, serverů, skriptů i ze všech Excel/ZIP exportů.
-- **Offline / DMZ režim**:
-  - Přepne skripty na interní UNC share (např. `\\fileserver\mitigace`) a vygeneruje `00_download_packages.ps1`.
-- **Exporty**:
-  1. **Výstup pro zákazníka (`EN .xlsx`)** – 3 listy (`Report`, `Remediation Summary`, `Product Breakdown`) s nativními Excel tabulkami, pruhováním, filtry a automatickou detekcí produktu/vlastníka z cest. Vždy 100 % anglicky.
-  2. **Interní Excel (`.xlsx`)** – 3 listy v jazyce podle přepínače `CZ | EN` včetně stavů a poznámek z checklistu.
-  3. **PowerShell skripty (`.zip`)** – deduplikovaný `.ps1` pro každý server (UTF-8 s BOM, logování do `C:\Temp\Mitigace\Logs\`).
+## Hlavní pilíře `v3.0`
+- **1. Paměť kampaní, Diff skenů a SLA (SQLite)**:
+  - Model **Zákazník → Kampaň → Sken** v lokální databázi `app/data/mitigace.db` (stdlib `sqlite3`, žádné nové závislosti). Všechny skeny, stavy, poznámky i vyškrtnuté produkty přežijí restart.
+  - **Automatický Diff mezi skeny**: *Opraveno / Nové / Přetrvává / Znovu otevřeno* + výpočet stáří nálezů a hlídání **SLA** (15 / 30 / 60 / 90 dní).
+- **2. Rizikový engine & Pareto „Top Fixes“ (Offline CISA KEV + FIRST EPSS)**:
+  - Vestavěný offline katalog [kev_epss_seed.json](app/data/kev_epss_seed.json) + možnost kdykoliv offline dohrát čerstvý CISA KEV `.json` nebo EPSS `.csv`.
+  - Spočítá skóre každé akce a ukáže **Pareto pohled**: *„Top 5 akcí odstraní X % celkového rizika (Y z nich bez restartu OS).“*
+- **3. Produkční bezpečnost & Guardrails**:
+  - Každý stahovaný i offline instalátor před spuštěním ověřuje digitální podpis (`Get-AuthenticodeSignature` + očekávaný vydavatel) a loguje `SHA-256` (`00_download_packages.ps1` ukládá `SHA256SUMS.json`).
+  - Každý serverový skript podporuje **`-WhatIf` (dry-run)**, **`-VerifyOnly`**, **pre-flight kontroly** (volné místo na `C:`, pending reboot, běžící kritické služby) a ukládá **rollback snapshot** původních verzí (`*_rollback.json`).
+  - Bezpečnostní guardrails blokují nebezpečné příkazy (`Restart-Computer`, `iex`, `DownloadString`, mazání systémových složek) i neplatné regexy; volání Ollamy běží neblokujícím způsobem.
+- **4. Uzavřená smyčka: `Invoke-Campaign.ps1` + Verify JSON**:
+  - Součástí `.zip` exportu je jump-host WinRM orchestrátor **`Invoke-Campaign.ps1`** (podporuje `-Wave`, `-ThrottleLimit`, `-WhatIf`, `-VerifyOnly`).
+  - Výsledný `*_verify.json` nahraješ zpět do aplikace → servery se samy přepnou na ověřené *Hotovo / Čeká na servisní okno / Chyba*.
+- **5. Plánovač servisních oken, HA/Cluster kolize, CAB & `.ics`**:
+  - Přiřazení serverů do HA/Cluster skupin a prostředí (`DEV` / `TEST` / `PROD`) s okamžitým varováním, pokud dáš dva nody stejného clusteru do jednoho okna.
+  - Jednoklikový export **CAB / RFC žádosti o změnu** (HTML připravené pro tisk do PDF) a kalendářové pozvánky **`.ics`**.
+- **6. Executive Report & 3listový EN Zákaznický Excel**:
+  - Tlačítko **Executive Report (PDF)** generuje manažerský report s inline SVG grafy (Pareto + trend nálezů v čase), plněním SLA a diffem.
+  - Původní 3listový anglický zákaznický Excel (`Report`, `Remediation Summary`, `Product Breakdown`) zůstává 100 % zachován.
+- **7. Lokální AI Agent (Ollama) s oporou v datech**:
+  - Agent dostává přímo výstupy rizikového enginu, KEV nálezy, Pareto žebříček, diff oproti minulému skenu i stav SLA (včetně person `/holly` a `/bofh`).
 
 ---
 
@@ -96,8 +97,8 @@ Mitigace/
 ## Spuštění testů
 ```bash
 # macOS / Linux
-./.venv/bin/python -m pytest -v tests/test_app.py
+./.venv/bin/python -m pytest -v tests/
 
 # Windows
-.\.venv\Scripts\python.exe -m pytest -v tests\test_app.py
+.\.venv\Scripts\python.exe -m pytest -v tests\
 ```

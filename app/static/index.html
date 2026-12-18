@@ -15,7 +15,7 @@
       <div>
         <div class="brand-title-row">
           <h1 id="appTitle" data-i18n="appTitle">Mitigace Vulnerabilit</h1>
-          <span class="version-tag">v2.1</span>
+          <span class="version-tag">v3.0</span>
         </div>
         <div class="brand-sub" data-i18n="appSubtitle">Windows Server • Excel → jasný postup, restarty a PowerShell skripty</div>
       </div>
@@ -41,6 +41,14 @@
         <button class="seg-btn active" id="tabAnalyzeBtn" onclick="switchTab('analyze')">
           <svg class="icon" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
           <span data-i18n="navAnalyze">Analýza</span>
+        </button>
+        <button class="seg-btn" id="tabPlannerBtn" onclick="switchTab('planner')">
+          <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          <span data-i18n="navPlanner">Plánovač &amp; CAB</span>
+        </button>
+        <button class="seg-btn" id="tabHistoryBtn" onclick="switchTab('history')">
+          <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span data-i18n="navHistory">Historie &amp; KEV</span>
         </button>
         <button class="seg-btn" id="tabRulesBtn" onclick="switchTab('rules')">
           <svg class="icon" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
@@ -90,12 +98,14 @@
 
         <div class="feature-strip">
           <span class="feature-pill">100 % Offline</span>
-          <span class="feature-pill">Windows Server Only Filter</span>
-          <span class="feature-pill">Remediation Waves</span>
-          <span class="feature-pill">EN Customer Report (.xlsx)</span>
-          <span class="feature-pill">PowerShell (.ps1) &amp; One-liners</span>
-          <span class="feature-pill">Offline / DMZ Mode</span>
+          <span class="feature-pill">SQLite Campaign History &amp; Diff</span>
+          <span class="feature-pill">CISA KEV &amp; EPSS Pareto</span>
+          <span class="feature-pill">Authenticode Verified .ps1</span>
+          <span class="feature-pill">CAB / .ics / Executive PDF</span>
+          <span class="feature-pill">Closed-Loop Verify JSON</span>
         </div>
+
+        <div id="recentScansBox" class="hidden" style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border);"></div>
       </div>
 
       <!-- STEP 2: Mapping -->
@@ -142,6 +152,14 @@
               <label for="mapExtra" data-i18n="lblExtra">Poznámka / Verze</label>
               <select id="mapExtra"></select>
             </div>
+            <div class="field">
+              <label for="mapCampaignSelect">Kampaň (SQLite historie &amp; Diff)</label>
+              <select id="mapCampaignSelect"></select>
+            </div>
+            <div class="field">
+              <label for="mapCustomerInput">Zákazník (volitelné přepsání)</label>
+              <input type="text" id="mapCustomerInput" placeholder="např. Fjordkraft AS" />
+            </div>
           </div>
         </details>
 
@@ -166,6 +184,10 @@
               <div class="muted" id="resultSubtitle"></div>
             </div>
             <div class="btn-row">
+              <a id="downloadExecBtn" class="btn btn-secondary" href="#" target="_blank" rel="noopener" title="Executive Summary Report with SVG Charts (Print to PDF)">
+                <svg class="icon" viewBox="0 0 24 24"><path d="M3 3v18h18"/><rect x="7" y="10" width="3" height="7"/><rect x="12" y="6" width="3" height="11"/><rect x="17" y="13" width="3" height="4"/></svg>
+                <span data-i18n="btnExecReport">Executive Report (PDF)</span>
+              </a>
               <a id="downloadCustomerBtn" class="btn btn-success" href="#" title="3 sheets: Report, Remediation Summary, Product Breakdown (EN)">
                 <svg class="icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
                 <span data-i18n="btnCustomerExcel">Výstup pro zákazníka (EN .xlsx)</span>
@@ -191,10 +213,38 @@
         <div id="cleanupBar" class="egg-banner hidden"></div>
         <div id="learnedBar" class="egg-banner hidden"></div>
 
+        <!-- Scan Diff & SLA Status Bar (v3.0) -->
+        <div id="diffSlaPanel" class="diff-panel hidden"></div>
+
+        <!-- Pareto Top Fixes Risk Engine Panel (v3.0) -->
+        <div id="paretoPanel" class="pareto-panel hidden"></div>
+
         <!-- Remediation Waves (unified 4-column sharp grid) -->
         <div class="waves-section" id="wavesSection">
           <div class="waves-grid" id="wavesGrid"></div>
         </div>
+
+        <!-- Closed-Loop Verification & Jump-Host Orchestrator Drawer (v3.0) -->
+        <details class="compact-drawer" id="verifyDrawer">
+          <summary>
+            <span data-i18n="verifyDrawerTitle">Uzavření smyčky: Importovat Verify JSON ze serverů &amp; Jump-Host Orchestrátor (Invoke-Campaign.ps1)</span>
+            <span class="muted" style="font-size:11px;">▾</span>
+          </summary>
+          <div class="compact-drawer-body">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+              <div class="muted" style="font-size:12px;">
+                Každý serverový skript (i <code>Invoke-Campaign.ps1</code>) uloží po dokončení <code>*_verify.json</code>. Nahraj ho sem pro automatické potvrzení stavu <strong>Hotovo / Čeká na restart / Chyba</strong>.
+              </div>
+              <div class="btn-row">
+                <a id="downloadOrchBtn" class="btn btn-secondary btn-sm" href="#">Stáhnout Invoke-Campaign.ps1</a>
+                <label class="btn btn-primary btn-sm" style="cursor:pointer;margin:0;">
+                  <span>Nahrát Verify JSON</span>
+                  <input type="file" id="verifyJsonInput" accept=".json" class="hidden" onchange="uploadVerifyJson(this)" />
+                </label>
+              </div>
+            </div>
+          </div>
+        </details>
 
         <!-- Compact collapsible Vulnerability Filter -->
         <details class="compact-drawer" id="vulnFilterPanel">
@@ -279,6 +329,40 @@
       </div>
     </section>
 
+    <!-- TAB 3: MAINTENANCE WINDOW PLANNER & CAB -->
+    <section id="sectionPlanner" class="hidden">
+      <div class="card">
+        <h2>Plánovač servisních oken, HA/Cluster kontrola &amp; CAB / RFC</h2>
+        <p class="muted">Naplánuj servisní okna, hlídej kolize HA/cluster nodů ve stejném okně a jedním klikem vygeneruj CAB / RFC dokument (PDF) a pozvánku do kalendáře (<code>.ics</code>).</p>
+        <div id="plannerContentWrap"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: CAMPAIGN HISTORY & OFFLINE KEV/EPSS INTEL -->
+    <section id="sectionHistory" class="hidden">
+      <div class="card">
+        <div class="toolbar" style="margin-bottom:8px;">
+          <div>
+            <h2>Offline Threat Intelligence (CISA KEV &amp; FIRST EPSS)</h2>
+            <div class="muted" id="intelStatusBox">Načítám stav offline katalogu...</div>
+          </div>
+          <label class="btn btn-primary btn-sm" style="cursor:pointer;margin:0;">
+            <span>Importovat KEV (.json) / EPSS (.csv)</span>
+            <input type="file" accept=".json,.csv" class="hidden" onchange="uploadThreatIntelFile(this)" />
+          </label>
+        </div>
+        <div class="muted" style="font-size:12px;">
+          Katalog funguje 100 % offline. Pro aktualizaci stáhni na PC s internetem oficiální CISA <code>known_exploited_vulnerabilities.json</code> nebo FIRST <code>epss_scores.csv</code> a nahraj ho tlačítkem vpravo.
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Historie skenů a kampaní (SQLite)</h2>
+        <p class="muted">Všechny skeny, stavy checklistu, poznámky i vyškrtnuté položky jsou trvale uložené v lokální SQLite databázi <code>app/data/mitigace.db</code>.</p>
+        <div class="table-wrap" id="historyScansTable"></div>
+      </div>
+    </section>
+
     <!-- TAB 2: RULES -->
     <section id="sectionRules" class="hidden">
       <div class="card">
@@ -334,8 +418,9 @@
         </div>
         <div class="field" style="margin-bottom:14px;">
           <label for="ruleScript" data-i18n="lblRuleScript">PowerShell skript</label>
-          <textarea id="ruleScript" rows="4" placeholder="# PowerShell příkazy..."></textarea>
+          <textarea id="ruleScript" rows="4" placeholder="# PowerShell příkazy..." oninput="liveAuditRuleScript(this.value, 'ruleGuardrailBox')"></textarea>
         </div>
+        <div id="ruleGuardrailBox" class="guardrail-box hidden"></div>
         <div class="btn-row">
           <button class="btn btn-primary" onclick="saveCustomRule()" data-i18n="btnSaveRule">Uložit pravidlo</button>
           <button type="button" class="btn btn-ai" onclick="openAiModal(document.getElementById('ruleName').value || document.getElementById('ruleKeywords').value, '', [], '')">✨ Zeptat se lokální AI (Ollama)</button>
@@ -343,7 +428,10 @@
       </div>
 
       <div class="card">
-        <h2><span data-i18n="rulesCatalogTitle">Katalog pravidel</span> (<span id="rulesCount">0</span>)</h2>
+        <div class="toolbar" style="margin-bottom:10px;">
+          <h2 style="margin:0;"><span data-i18n="rulesCatalogTitle">Katalog pravidel</span> (<span id="rulesCount">0</span>)</h2>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="clearAutoLearnedRules()">Vyčistit všechna auto-naučená pravidla</button>
+        </div>
         <div class="table-wrap" id="rulesTableWrap"></div>
       </div>
     </section>
@@ -496,7 +584,11 @@
         appSubtitle: 'Windows Server • Excel → jasný postup, restarty a PowerShell skripty',
         localPill: '100 % lokální',
         navAnalyze: 'Analýza',
+        navPlanner: 'Plánovač & CAB',
+        navHistory: 'Historie & KEV',
         navRules: 'Pravidla',
+        btnExecReport: 'Executive Report (PDF)',
+        verifyDrawerTitle: 'Uzavření smyčky: Importovat Verify JSON ze serverů & Jump-Host Orchestrátor (Invoke-Campaign.ps1)',
         navAiAgent: 'AI Agent',
         agentTitle: 'Lokální AI Agent (Plánování & Mitigace)',
         agentReset: 'Nový chat',
@@ -621,7 +713,11 @@
         appSubtitle: 'Windows Server • Excel → clear remediation steps, reboot impact & PowerShell scripts',
         localPill: '100% Local',
         navAnalyze: 'Analysis',
+        navPlanner: 'Planner & CAB',
+        navHistory: 'History & KEV',
         navRules: 'Rules',
+        btnExecReport: 'Executive Report (PDF)',
+        verifyDrawerTitle: 'Closed-Loop: Import Verify JSON & Jump-Host Orchestrator (Invoke-Campaign.ps1)',
         navAiAgent: 'AI Agent',
         agentTitle: 'Local AI Agent (Planning & Mitigations)',
         agentReset: 'New Chat',
@@ -875,6 +971,14 @@
         `/api/export/excel/${currentJobId}?lang=${currentLang}${exclParam ? '&' + exclParam : ''}`;
       document.getElementById('downloadZipBtn').href =
         `/api/export/scripts/${currentJobId}${exclParam ? '?' + exclParam : ''}`;
+      const execBtn = document.getElementById('downloadExecBtn');
+      if (execBtn) {
+        execBtn.href = `/api/export/executive/${currentJobId}?lang=${currentLang}${exclParam ? '&' + exclParam : ''}`;
+      }
+      const orchBtn = document.getElementById('downloadOrchBtn');
+      if (orchBtn) {
+        orchBtn.href = `/api/export/orchestrator/${currentJobId}${exclParam ? '?' + exclParam : ''}`;
+      }
     }
 
     function getUniqueRuleGroups() {
@@ -933,6 +1037,7 @@
     function toggleRuleFilter(ruleId) {
       if (excludedRules.has(ruleId)) excludedRules.delete(ruleId);
       else excludedRules.add(ruleId);
+      saveProgress();
       updateExportLinks();
       renderVulnFilter();
       renderWaves();
@@ -941,6 +1046,7 @@
 
     function selectAllRules() {
       excludedRules.clear();
+      saveProgress();
       updateExportLinks();
       renderVulnFilter();
       renderWaves();
@@ -949,6 +1055,7 @@
 
     function deselectAllRules() {
       for (const g of getUniqueRuleGroups()) excludedRules.add(g.id);
+      saveProgress();
       updateExportLinks();
       renderVulnFilter();
       renderWaves();
@@ -1110,7 +1217,10 @@
         await fetch(`/api/progress/${currentJobId}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ progress: progressState })
+          body: JSON.stringify({
+            progress: progressState,
+            excluded_rules: Array.from(excludedRules),
+          })
         });
       } catch (_) {}
     }
@@ -1332,9 +1442,21 @@
     function switchTab(tab) {
       document.getElementById('sectionAnalyze').classList.toggle('hidden', tab !== 'analyze');
       document.getElementById('sectionRules').classList.toggle('hidden', tab !== 'rules');
+      const secPlan = document.getElementById('sectionPlanner');
+      const secHist = document.getElementById('sectionHistory');
+      if (secPlan) secPlan.classList.toggle('hidden', tab !== 'planner');
+      if (secHist) secHist.classList.toggle('hidden', tab !== 'history');
+
       document.getElementById('tabAnalyzeBtn').classList.toggle('active', tab === 'analyze');
       document.getElementById('tabRulesBtn').classList.toggle('active', tab === 'rules');
+      const btnPlan = document.getElementById('tabPlannerBtn');
+      const btnHist = document.getElementById('tabHistoryBtn');
+      if (btnPlan) btnPlan.classList.toggle('active', tab === 'planner');
+      if (btnHist) btnHist.classList.toggle('active', tab === 'history');
+
       if (tab === 'rules') loadRules();
+      if (tab === 'planner' && typeof renderPlannerView === 'function') renderPlannerView();
+      if (tab === 'history' && typeof loadRecentScansBanner === 'function') loadRecentScansBanner();
     }
 
     // Dropzone
@@ -1463,7 +1585,9 @@
             extra_notes: document.getElementById('mapExtra').value || null,
             offline_mode: isRegen ? offlineChecked : false,
             offline_share: isRegen && offlineChecked ? offlineShare : null,
-            windows_servers_only: document.getElementById('winServersOnlyToggle') ? document.getElementById('winServersOnlyToggle').checked : true
+            windows_servers_only: document.getElementById('winServersOnlyToggle') ? document.getElementById('winServersOnlyToggle').checked : true,
+            campaign_id: (document.getElementById('mapCampaignSelect') || {}).value || null,
+            customer: ((document.getElementById('mapCustomerInput') || {}).value || '').trim() || null
           })
         });
         const data = await res.json();
@@ -1472,25 +1596,29 @@
         if (!isRegen) {
           openServers.clear();
           loadProgressFromStorage();
+          excludedRules.clear();
+          if (typeof activeParetoRule !== 'undefined') activeParetoRule = null;
+          if (typeof activeDiffFilter !== 'undefined') activeDiffFilter = 'ALL';
         } else {
           syncProgressToBackend();
           showToast(data.offline_mode ? 'Skripty přepnuty do Offline / DMZ režimu' : 'Skripty přepnuty do Online režimu');
         }
 
-        if (!isRegen) {
-          excludedRules.clear();
-        }
         currentWave = 'ALL';
-        updateExportLinks();
-        updateResultSubtitle();
-
-        renderCleanupBar(data.cleanup_stats);
-        renderLearnedBar(data.learned_rules);
-        renderOfflinePanel(data);
-        renderVulnFilter();
-        renderWaves();
-        renderStats(data.stats);
-        renderResults();
+        if (typeof hydrateStep3WithV3 === 'function') {
+          hydrateStep3WithV3(data);
+        } else {
+          updateExportLinks();
+          updateResultSubtitle();
+          renderCleanupBar(data.cleanup_stats);
+          renderLearnedBar(data.learned_rules);
+          renderOfflinePanel(data);
+          renderVulnFilter();
+          renderWaves();
+          renderStats(data.stats);
+          renderResults();
+        }
+        if (typeof loadRecentScansBanner === 'function') loadRecentScansBanner();
         setStep(3);
       } catch (err) {
         showError(err.message);
@@ -1635,10 +1763,14 @@
       if (currentResultView === 'servers') {
         const eggBanner = getSearchEasterEgg(q);
         const filteredEntries = analysisData.servers.map(s => {
+          const visibleFindings = s.findings.filter(f =>
+            itemMatchesActiveFilter(f, currentWave, rf) &&
+            (typeof v3FindingPassesExtraFilters !== 'function' || v3FindingPassesExtraFilters(f))
+          );
+          const allowedRuleIds = new Set(visibleFindings.map(f => f.rule_id));
           const visibleActions = s.actions
             .map((a, origIdx) => ({ a, origIdx }))
-            .filter(({ a }) => itemMatchesActiveFilter(a, currentWave, rf));
-          const visibleFindings = s.findings.filter(f => itemMatchesActiveFilter(f, currentWave, rf));
+            .filter(({ a }) => itemMatchesActiveFilter(a, currentWave, rf) && allowedRuleIds.has(a.rule_id));
           return { s, visibleActions, visibleFindings };
         }).filter(({ s, visibleActions, visibleFindings }) => {
           if (!visibleActions.length && !visibleFindings.length) return false;
@@ -1781,6 +1913,15 @@
                   </select>
                   <input type="text" value="${esc(srvProg.note || '')}" placeholder="${esc(t('notePlaceholder'))}" oninput="setServerNote('${hostAttr}', this.value)" />
                 </div>
+                <div class="status-bar" style="margin-top:-6px;">
+                  <span style="font-size:11.5px; font-weight:700; color:var(--text-muted);">HA/Cluster &amp; Env:</span>
+                  <select id="env_${esc(s.hostname)}" style="width:95px;">
+                    ${['PROD','TEST','DEV'].map(e => `<option value="${e}" ${(s.environment || 'PROD') === e ? 'selected' : ''}>${e}</option>`).join('')}
+                  </select>
+                  <input type="text" id="clu_${esc(s.hostname)}" value="${esc(s.cluster_group || '')}" placeholder="HA / Cluster (např. SQL-CLU-01)" style="max-width:210px;" />
+                  <input type="text" id="own_${esc(s.hostname)}" value="${esc(s.owner || '')}" placeholder="Vlastník / Tým" style="max-width:170px;" />
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="saveServerClusterMeta('${hostAttr}')">Uložit</button>
+                </div>
                 <div class="inner-tabs">
                   <button class="inner-tab ${activeTab === 'steps' ? 'active' : ''}" onclick="setInnerTab('${hostAttr}', 'steps')">${esc(t('tabSteps'))} (${doneActionsCount}/${visibleActions.length})</button>
                   <button class="inner-tab ${activeTab === 'script' ? 'active' : ''}" onclick="setInnerTab('${hostAttr}', 'script')">${esc(t('tabScript'))}</button>
@@ -1798,6 +1939,9 @@
                   <div class="server-top">
                     <span class="server-host">${esc(s.hostname)}</span>
                     <span class="badge badge-${esc(effRestart.type)}">${esc(restartLabelLoc(effRestart.type, effRestart.label))}</span>
+                    ${s.kev_count > 0 ? `<span class="badge-kev">KEV: ${s.kev_count}</span>` : ''}
+                    ${s.risk_score > 0 ? `<span class="badge-risk">Risk: ${s.risk_score}</span>` : ''}
+                    ${s.cluster_group ? `<span class="badge badge-neutral">HA: ${esc(s.cluster_group)}</span>` : ''}
                     ${srvProg.status !== 'Čeká' ? `<span class="badge ${statusBadgeClass(srvProg.status)}">${esc(statusLabelLoc(srvProg.status))}</span>` : ''}
                     <span class="badge badge-neutral">${doneActionsCount}/${visibleActions.length} ${esc(t('doneSuffix'))}</span>
                     <span class="mini-progress" title="${doneActionsCount}/${visibleActions.length}"><span class="mini-progress-fill" style="width:${visibleActions.length ? Math.round((doneActionsCount / visibleActions.length) * 100) : 0}%;"></span></span>
@@ -1816,6 +1960,7 @@
       } else {
         const filtered = analysisData.findings.filter(f => {
           if (!itemMatchesActiveFilter(f, currentWave, rf)) return false;
+          if (typeof v3FindingPassesExtraFilters === 'function' && !v3FindingPassesExtraFilters(f)) return false;
           if (!q) return true;
           const hay = (f.hostname + ' ' + f.problem + ' ' + f.file_path + ' ' + f.rule_name + ' ' + f.detected_cves.join(' ')).toLowerCase();
           return hay.includes(q);
@@ -2141,6 +2286,9 @@
         document.getElementById('aiPropOneliner').value = p.oneliner || '';
         document.getElementById('aiPropScript').value = p.script_template || '';
         document.getElementById('aiProposalWrap').classList.remove('hidden');
+        if (typeof liveAuditRuleScript === 'function') {
+          liveAuditRuleScript((p.script_template || '') + '\n' + (p.oneliner || ''), 'aiErrorBox');
+        }
       } catch (err) {
         errEl.textContent = err.message;
         errEl.classList.remove('hidden');
@@ -2248,16 +2396,16 @@
       if (!bar) return;
       const prompts = currentLang === 'en'
         ? [
-            { label: 'Plan waves & maintenance windows', q: 'Propose a step-by-step wave plan and maintenance window schedule for this report.' },
-            { label: 'What can I fix today (no reboot)?', q: 'Which vulnerabilities and servers can I remediate right now without rebooting Windows?' },
-            { label: 'Highest-risk servers', q: 'Which servers are the highest risk and what dependencies (.NET, Java, SQL) should I watch out for?' },
-            { label: 'Pre-patching checklist', q: 'Give me a concise pre-patching and rollback checklist for these Windows Servers.' },
+            { label: 'Pareto Top 5 & KEV summary', q: 'Based on the Risk Engine Pareto data and CISA KEV hits, which top actions should we execute first and why?' },
+            { label: 'Draft CAB / RFC justification', q: 'Write a concise CAB / Change Request justification and rollback summary for our Wave 2 OS Reboot maintenance window.' },
+            { label: 'Scan Diff & SLA review', q: 'Summarize what changed compared to the previous scan and highlight any SLA risks or risky shared runtimes (.NET, Java, SQL).' },
+            { label: 'Today: Quick wins (no reboot)', q: 'Which vulnerabilities and servers can I remediate right now without rebooting Windows?' },
           ]
         : [
-            { label: 'Navrhni plán vln a oken', q: 'Navrhni konkrétní plán vln a servisních oken pro tento report.' },
+            { label: 'Pareto Top 5 & CISA KEV', q: 'Podle Pareto analýzy rizik a CISA KEV v tomto reportu: kterých 5 věcí máme opravit jako první a proč?' },
+            { label: 'Napiš podklad pro CAB / RFC', q: 'Napiš stručné zdůvodnění změny (CAB / RFC), dopad a rollback plán pro sobotní servisní okno Vlny 2.' },
+            { label: 'Změny od minulého skenu & SLA', q: 'Shrň, co se změnilo od předchozího skenu, jak plníme SLA a na jaké závislosti (.NET, Java, SQL) si dát pozor.' },
             { label: 'Co opravit hned (bez restartu)?', q: 'Co můžu na serverech opravit hned dnes bez restartu Windows OS?' },
-            { label: 'Nejrizikovější servery', q: 'Které servery a produkty jsou nejrizikovější a na jaké závislosti (.NET, Java, SQL) si dát pozor?' },
-            { label: 'Checklist před patchováním', q: 'Připrav mi stručný kontrolní a rollback checklist před nasazením těchto mitigací.' },
           ];
       bar.innerHTML = prompts.map((p, idx) =>
         `<button type="button" class="agent-quick-btn" onclick="sendAgentQuick(${idx})">${esc(p.label)}</button>`
@@ -2403,5 +2551,6 @@
     applyTheme();
     applyLanguage();
   </script>
+  <script src="/static/v3.js"></script>
 </body>
 </html>

@@ -5,4 +5,7 @@ __pycache__/
 .DS_Store
 *.log
 app/custom_rules.json
+app/data/*.db
+app/data/*.db-journal
+app/data/custom_intel.json
 backups/

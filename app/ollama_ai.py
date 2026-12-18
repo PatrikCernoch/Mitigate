@@ -8,6 +8,7 @@ import urllib.request
 from typing import Any, Dict, List, Optional
 
 from app.models import RestartType
+from app.security import audit_powershell_script
 
 DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434"
 VALID_RESTART_TYPES = {rt.value for rt in RestartType}
@@ -170,11 +171,25 @@ def generate_remediation_with_ollama(
 
     raw_kw = parsed.get("match_keywords")
     if isinstance(raw_kw, list):
-        keywords = [str(k).strip() for k in raw_kw if str(k).strip()]
+        raw_list = [str(k).strip() for k in raw_kw if str(k).strip()]
     elif isinstance(raw_kw, str) and raw_kw.strip():
-        keywords = [k.strip() for k in raw_kw.split(",") if k.strip()]
+        raw_list = [k.strip() for k in raw_kw.split(",") if k.strip()]
     else:
+        raw_list = [re.escape(safe["problem"].split("<")[0].strip()[:50])]
+
+    keywords: List[str] = []
+    for k in raw_list:
+        try:
+            re.compile(k, re.IGNORECASE)
+            keywords.append(k)
+        except re.error:
+            keywords.append(re.escape(k))
+    if not keywords:
         keywords = [re.escape(safe["problem"].split("<")[0].strip()[:50])]
+
+    script_tpl = str(parsed.get("script_template") or "").strip()
+    oneliner_tpl = str(parsed.get("oneliner") or "").strip()
+    audit = audit_powershell_script(script_tpl + "\n" + oneliner_tpl)
 
     return {
         "id": clean_id,
@@ -185,15 +200,20 @@ def generate_remediation_with_ollama(
         "restart_detail": str(parsed.get("restart_detail") or "").strip(),
         "description": str(parsed.get("description") or steps[0]).strip(),
         "steps": steps,
-        "script_template": str(parsed.get("script_template") or "").strip(),
-        "oneliner": str(parsed.get("oneliner") or "").strip(),
+        "script_template": script_tpl,
+        "oneliner": oneliner_tpl,
         "match_keywords": keywords,
         "path_keywords": [],
         "model": model,
+        "audit": audit,
     }
 
 
-def build_report_context_for_agent(results: List[Any], summaries: List[Any]) -> str:
+def build_report_context_for_agent(
+    results: List[Any],
+    summaries: List[Any],
+    extra_intel: str = "",
+) -> str:
     """Build a concise, structured summary of the current analysis for the local AI planning agent."""
     if not results or not summaries:
         return "No vulnerability report is currently loaded. You can still answer general Windows Server patching and remediation planning questions."
@@ -243,6 +263,7 @@ def build_report_context_for_agent(results: List[Any], summaries: List[Any]) -> 
         f"- Wave 3 (Manual Inspection findings): {manual_findings}\n\n"
         f"TOP VULNERABILITIES / PRODUCTS:\n" + "\n".join(rules_lines) + "\n\n"
         f"TOP AFFECTED SERVERS:\n" + "\n".join(server_lines)
+        + (f"\n\n{extra_intel}" if extra_intel else "")
     )
 
 

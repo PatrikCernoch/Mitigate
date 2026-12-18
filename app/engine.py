@@ -15,6 +15,13 @@ from app.models import (
     VulnerabilityRow,
 )
 from app.offline_mode import get_offline_override
+from app.orchestrator import build_production_server_script
+from app.security import (
+    audit_powershell_script,
+    harden_installer_script,
+    safe_regex_search,
+    validate_regex_patterns,
+)
 
 BASE_DIR = Path(__file__).resolve().parent
 BUILTIN_RULES_PATH = BASE_DIR / "rules_data.json"
@@ -99,7 +106,23 @@ class RemediationEngine:
         rules.sort(key=lambda r: int(r.get("priority", 50)), reverse=True)
         self.rules = rules
 
-    def add_custom_rule(self, rule: Dict[str, Any]) -> Dict[str, Any]:
+    def add_custom_rule(self, rule: Dict[str, Any], enforce_guardrails: bool = True) -> Dict[str, Any]:
+        match_kws = [k.strip() for k in rule.get("match_keywords", []) if k.strip()]
+        path_kws = [k.strip() for k in rule.get("path_keywords", []) if k.strip()]
+        ok_rx, rx_errors = validate_regex_patterns(match_kws + path_kws)
+        if not ok_rx:
+            raise ValueError("; ".join(rx_errors))
+
+        script_tpl = rule.get("script_template", "").strip()
+        oneliner_tpl = rule.get("oneliner", "").strip()
+        if enforce_guardrails:
+            for label, code in (("PowerShell skript", script_tpl), ("One-liner", oneliner_tpl)):
+                if not code:
+                    continue
+                audit = audit_powershell_script(code)
+                if not audit["safe"]:
+                    raise ValueError(f"Bezpečnostní guardrail ({label}): " + " ".join(audit["errors"]))
+
         custom_rules: List[Dict[str, Any]] = []
         if self.custom_path.exists():
             with self.custom_path.open("r", encoding="utf-8") as fh:
@@ -110,14 +133,14 @@ class RemediationEngine:
             "name": rule["name"].strip(),
             "category": rule.get("category", "Aplikace").strip(),
             "priority": int(rule.get("priority", 85)),
-            "match_keywords": [k.strip() for k in rule.get("match_keywords", []) if k.strip()],
-            "path_keywords": [k.strip() for k in rule.get("path_keywords", []) if k.strip()],
+            "match_keywords": match_kws,
+            "path_keywords": path_kws,
             "restart_type": rule.get("restart_type", "APP_RESTART"),
             "restart_detail": rule.get("restart_detail", "").strip(),
             "description": rule.get("description", "").strip(),
             "steps": [s.strip() for s in rule.get("steps", []) if isinstance(s, str) and s.strip()],
-            "script_template": rule.get("script_template", "").strip(),
-            "oneliner": rule.get("oneliner", "").strip(),
+            "script_template": script_tpl,
+            "oneliner": oneliner_tpl,
         }
         custom_rules = [r for r in custom_rules if r.get("id") != clean_rule["id"]]
         custom_rules.append(clean_rule)
@@ -127,6 +150,19 @@ class RemediationEngine:
 
         self.reload_rules()
         return clean_rule
+
+    def delete_auto_learned_rules(self) -> int:
+        if not self.custom_path.exists():
+            return 0
+        with self.custom_path.open("r", encoding="utf-8") as fh:
+            custom_rules = json.load(fh)
+        kept = [r for r in custom_rules if not r.get("auto_learned") and not str(r.get("id", "")).startswith("auto_")]
+        removed = len(custom_rules) - len(kept)
+        if removed > 0:
+            with self.custom_path.open("w", encoding="utf-8") as fh:
+                json.dump(kept, fh, ensure_ascii=False, indent=2)
+            self.reload_rules()
+        return removed
 
     def delete_custom_rule(self, rule_id: str) -> bool:
         if not self.custom_path.exists():
@@ -276,10 +312,10 @@ class RemediationEngine:
             require_path = bool(rule.get("require_path_match", False))
 
             path_hit = any(
-                re.search(pat, file_path, re.IGNORECASE) for pat in path_patterns
+                safe_regex_search(pat, file_path) for pat in path_patterns
             )
             text_hit = any(
-                re.search(pat, full_text, re.IGNORECASE) for pat in text_patterns
+                safe_regex_search(pat, full_text) for pat in text_patterns
             )
 
             if require_path:
@@ -367,6 +403,7 @@ class RemediationEngine:
                     if raw_oneliner
                     else ""
                 )
+            script = harden_installer_script(script, rule["id"])
             references = _build_references(rule.get("references") or [], kbs, cves)
             return RemediationResult(
                 row_number=row.row_number,
@@ -453,6 +490,9 @@ class RemediationEngine:
             kb_key = ",".join(result.detected_kbs) if result.detected_kbs else "generic"
             return f"windows_kb::{kb_key}"
         return result.rule_id
+
+    def summarize_servers(self, results: List[RemediationResult]) -> List[ServerSummary]:
+        return self._build_server_summaries(results)
 
     def _build_server_summaries(
         self, results: List[RemediationResult]
@@ -563,63 +603,4 @@ class RemediationEngine:
         actions: List[RemediationResult],
         worst_restart: RestartType,
     ) -> str:
-        safe_host = _safe_ps_single_quoted(hostname)
-        lines = [
-            "#Requires -RunAsAdministrator",
-            "<#",
-            f"  Mitigační PowerShell skript pro server: {hostname}",
-            f"  Počet unikátních akcí: {len(actions)}",
-            f"  Požadavek na restart: {worst_restart.label_cs}",
-            "  Generováno lokálně aplikací Mitigace.",
-            "#>",
-            "$ErrorActionPreference = 'Stop'",
-            "$LogDir = 'C:\\Temp\\Mitigace\\Logs'",
-            "New-Item -ItemType Directory -Path $LogDir -Force | Out-Null",
-            f"$LogFile = Join-Path $LogDir ('{safe_host}_' + (Get-Date -Format 'yyyyMMdd_HHmmss') + '.log')",
-            "Start-Transcript -Path $LogFile -Force | Out-Null",
-            f"Write-Host '=== Zahájení mitigací na serveru {safe_host} ===' -ForegroundColor Cyan",
-            "",
-        ]
-
-        for idx, action in enumerate(actions, start=1):
-            lines.append(
-                f"# -----------------------------------------------------------------"
-            )
-            lines.append(
-                f"# Krok {idx}/{len(actions)}: {action.rule_name} [{action.restart_label}]"
-            )
-            lines.append(
-                f"# -----------------------------------------------------------------"
-            )
-            lines.append("try {")
-            lines.append(
-                f"    Write-Host '[{idx}/{len(actions)}] {_safe_ps_single_quoted(action.rule_name)}' -ForegroundColor Yellow"
-            )
-            for script_line in action.script.splitlines():
-                lines.append(f"    {script_line}")
-            lines.append("} catch {")
-            lines.append(
-                f"    Write-Error \"Krok {idx} ({_safe_ps_single_quoted(action.rule_name)}) selhal: $_\""
-            )
-            lines.append("}")
-            lines.append("")
-
-        lines.append("Write-Host '=== Mitigace dokončeny ===' -ForegroundColor Green")
-        if worst_restart == RestartType.OS_REBOOT:
-            lines.append(
-                "Write-Warning '[RESTART OS NUTNÝ] Tento server vyžaduje restart OS. Naplánuj restart: Restart-Computer -Force'"
-            )
-        elif worst_restart == RestartType.OS_REBOOT_POSSIBLE:
-            lines.append(
-                "Write-Warning '[MOŽNÝ RESTART OS] Zkontroluj pending reboot a případně restartuj server v servisním okně.'"
-            )
-        elif worst_restart == RestartType.APP_RESTART:
-            lines.append(
-                "Write-Host '[INFO] Restart OS není nutný (stačil restart dotčených aplikací/služeb).' -ForegroundColor Green"
-            )
-        else:
-            lines.append(
-                "Write-Host '[INFO] Bez nutnosti restartu OS i aplikací.' -ForegroundColor Green"
-            )
-        lines.append("Stop-Transcript | Out-Null")
-        return "\n".join(lines)
+        return build_production_server_script(hostname, actions, worst_restart)

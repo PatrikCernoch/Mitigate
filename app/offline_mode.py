@@ -4,6 +4,8 @@ from __future__ import annotations
 from collections import OrderedDict
 from typing import Dict, List, Optional, Tuple
 
+from app.security import build_authenticode_check_snippet
+
 
 # Metadata for rules that download installers from the internet.
 # In Offline/DMZ mode, server scripts install from <share>\<filename> with zero internet access,
@@ -363,7 +365,8 @@ def build_downloader_script(rule_ids: List[str], offline_share: str) -> Tuple[st
         "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12",
         "New-Item -ItemType Directory -Path $OutDir -Force | Out-Null",
         "$OutDir = (Resolve-Path $OutDir).Path",
-        "Write-Host \"=== Stahuji offline balíčky do: $OutDir ===\" -ForegroundColor Cyan",
+        "$Manifest = [ordered]@{}",
+        "Write-Host \"=== Stahuji a ověřuji offline balíčky do: $OutDir ===\" -ForegroundColor Cyan",
         "",
     ]
 
@@ -373,12 +376,17 @@ def build_downloader_script(rule_ids: List[str], offline_share: str) -> Tuple[st
         lines.append(f"    Write-Host '[{idx}/{len(unique_pkgs)}] Stahuji {info['label']}...' -ForegroundColor Yellow")
         for subline in info["download_ps"].splitlines():
             lines.append(f"    {subline}")
-        lines.append(f"    Write-Host '    [OK] {info['filename']}' -ForegroundColor Green")
+        lines.append(f"    $DownloadedFile = Join-Path $OutDir '{info['filename']}'")
+        for check_line in build_authenticode_check_snippet("$DownloadedFile", rid).splitlines():
+            lines.append(f"    {check_line}")
+        lines.append(f"    $Manifest['{info['filename']}'] = $Sha256")
+        lines.append(f"    Write-Host '    [OK] {info['filename']} (SHA-256 uložen)' -ForegroundColor Green")
         lines.append("} catch {")
-        lines.append(f"    Write-Error \"Stažení {info['label']} selhalo: $_\"")
+        lines.append(f"    Write-Error \"Stažení/ověření {info['label']} selhalo: $_\"")
         lines.append("}")
         lines.append("")
 
-    lines.append("Write-Host '=== Hotovo! ===' -ForegroundColor Green")
+    lines.append("$Manifest | ConvertTo-Json | Set-Content -Path (Join-Path $OutDir 'SHA256SUMS.json') -Encoding UTF8")
+    lines.append("Write-Host '=== Hotovo! Manifest hashů uložen do SHA256SUMS.json ===' -ForegroundColor Green")
     lines.append(f"Write-Host \"Zkopíruj obsah složky $OutDir do: {clean_share}\" -ForegroundColor Cyan")
     return "\n".join(lines), pkg_list

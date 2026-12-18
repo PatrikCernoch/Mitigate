@@ -1,0 +1,36 @@
+{
+  "meta": {
+    "source": "Mitigace Built-in Offline KEV & EPSS Seed Catalog",
+    "updated": "2026-12-01"
+  },
+  "cves": {
+    "CVE-2017-0144": {"kev": true, "ransomware": true, "epss": 0.975, "name": "Windows SMBv1 Remote Code Execution (EternalBlue)"},
+    "CVE-2013-3900": {"kev": true, "ransomware": false, "epss": 0.742, "name": "WinVerifyTrust Signature Validation Vulnerability"},
+    "CVE-2020-1472": {"kev": true, "ransomware": true, "epss": 0.971, "name": "Netlogon Elevation of Privilege (Zerologon)"},
+    "CVE-2021-34527": {"kev": true, "ransomware": true, "epss": 0.968, "name": "Windows Print Spooler RCE (PrintNightmare)"},
+    "CVE-2023-38831": {"kev": true, "ransomware": true, "epss": 0.952, "name": "WinRAR Code Execution Vulnerability"},
+    "CVE-2023-36884": {"kev": true, "ransomware": false, "epss": 0.914, "name": "Windows Search / Office Remote Code Execution"},
+    "CVE-2023-38545": {"kev": false, "ransomware": false, "epss": 0.684, "name": "cURL SOCKS5 Heap Buffer Overflow"},
+    "CVE-2023-40031": {"kev": false, "ransomware": false, "epss": 0.215, "name": "Notepad++ UTF16 Read Buffer Overflow"},
+    "CVE-2023-4966": {"kev": true, "ransomware": true, "epss": 0.973, "name": "Citrix Bleed Information Disclosure"},
+    "CVE-2024-21412": {"kev": true, "ransomware": false, "epss": 0.892, "name": "Windows SmartScreen Security Feature Bypass"},
+    "CVE-2024-30088": {"kev": true, "ransomware": false, "epss": 0.781, "name": "Windows Kernel TOCTOU Elevation of Privilege"},
+    "CVE-2024-31497": {"kev": false, "ransomware": false, "epss": 0.612, "name": "PuTTY NIST P-521 ECDSA Nonce Bias Key Recovery"},
+    "CVE-2024-38063": {"kev": true, "ransomware": false, "epss": 0.885, "name": "Windows TCP/IP IPv6 Remote Code Execution"},
+    "CVE-2024-38077": {"kev": false, "ransomware": false, "epss": 0.793, "name": "Windows Remote Desktop Licensing Service RCE (MadLicense)"},
+    "CVE-2024-43451": {"kev": true, "ransomware": false, "epss": 0.921, "name": "Windows NTLMv2 Hash Disclosure Spoofing Vulnerability"},
+    "CVE-2024-43485": {"kev": false, "ransomware": false, "epss": 0.445, "name": ".NET System.Text.Json Denial of Service"},
+    "CVE-2024-49038": {"kev": false, "ransomware": false, "epss": 0.312, "name": "Microsoft Edge (Chromium) Elevation of Privilege"},
+    "CVE-2024-49039": {"kev": true, "ransomware": false, "epss": 0.842, "name": "Windows Task Scheduler Elevation of Privilege"},
+    "CVE-2024-6387": {"kev": false, "ransomware": false, "epss": 0.864, "name": "OpenSSH Server Signal Handler Race Condition (regreSSHion)"},
+    "CVE-2024-9680": {"kev": true, "ransomware": false, "epss": 0.934, "name": "Mozilla Firefox Animation Timeline Use-After-Free"},
+    "CVE-2024-10458": {"kev": false, "ransomware": false, "epss": 0.289, "name": "Mozilla Firefox Permission Leak via Embed/Object"},
+    "CVE-2024-11110": {"kev": false, "ransomware": false, "epss": 0.418, "name": "Google Chrome V8 Inappropriate Implementation"},
+    "CVE-2024-11111": {"kev": true, "ransomware": false, "epss": 0.876, "name": "Google Chrome V8 Type Confusion Exploit"},
+    "CVE-2024-11477": {"kev": false, "ransomware": false, "epss": 0.567, "name": "7-Zip Zstandard Decompression Integer Underflow RCE"},
+    "CVE-2024-50379": {"kev": true, "ransomware": false, "epss": 0.905, "name": "Apache Tomcat TOCTOU Race Condition RCE"},
+    "CVE-2025-0411": {"kev": true, "ransomware": true, "epss": 0.941, "name": "7-Zip Mark-of-the-Web Bypass Zero-Day"},
+    "CVE-2025-21333": {"kev": true, "ransomware": false, "epss": 0.889, "name": "Windows Hyper-V NT Kernel Integration VSP Heap Overflow"},
+    "CVE-2026-16412": {"kev": true, "ransomware": false, "epss": 0.862, "name": "Mozilla Firefox Memory Corruption Advisory"}
+  }
+}

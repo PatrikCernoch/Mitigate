@@ -18,6 +18,7 @@ from app.models import (
     ServerSummary,
     VulnerabilityRow,
 )
+from app.orchestrator import build_campaign_orchestrator_script
 
 COLUMN_SYNONYMS: Dict[str, List[str]] = {
     "hostname": [
@@ -881,13 +882,21 @@ def export_scripts_zip(
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         readme_lines = [
-            "MITIGACE VULNERABILIT – PŘEHLED SERVEROVÝCH SKRIPTŮ",
-            "===================================================",
+            "MITIGACE VULNERABILIT v3.0 – PŘEHLED SERVEROVÝCH SKRIPTŮ & ORCHESTRÁTORU",
+            "=========================================================================",
             "",
-            "Každý .ps1 soubor spusť na příslušném Windows serveru jako Administrátor.",
-            "Skripty automaticky ukládají log do C:\\Temp\\Mitigace\\Logs\\",
+            "MOŽNOST A — Hromadné spuštění z Jump-Hostu přes WinRM:",
+            "  1. Dry-run nanečisto:  .\\Invoke-Campaign.ps1 -Wave Wave1_NoReboot -WhatIf",
+            "  2. Ostré spuštění:     .\\Invoke-Campaign.ps1 -Wave Wave1_NoReboot -ThrottleLimit 4",
+            "  3. Výsledný soubor campaign_verify_results.json nahraj zpět do aplikace Mitigace.",
+            "",
+            "MOŽNOST B — Lokální spuštění přímo na cílovém serveru (bez WinRM):",
+            "  Každý <HOST>_mitigace.ps1 spusť jako Administrátor (podporuje -WhatIf a -VerifyOnly).",
+            "  Logy: C:\\Temp\\Mitigace\\Logs\\ | Rollback: C:\\Temp\\Mitigace\\Rollback\\ | Verify JSON: C:\\Temp\\Mitigace\\Verify\\",
             "",
         ]
+        orchestrator_ps1 = build_campaign_orchestrator_script(summaries)
+        zf.writestr("Invoke-Campaign.ps1", orchestrator_ps1.encode("utf-8-sig"))
         if downloader_script:
             zf.writestr("00_download_packages.ps1", downloader_script.encode("utf-8-sig"))
             readme_lines.extend(
